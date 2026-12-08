@@ -1,0 +1,46 @@
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
+using NebulaAndroid.CSScriptAndroid;
+
+if (args.Length < 2) throw new ArgumentException("Usage: <addon-root> <game-root> [--expect-errors] [--net10]");
+string addon = Path.GetFullPath(args[0]), game = Path.GetFullPath(args[1]);
+string runtime = args.Contains("--net10")
+    ? Directory.GetDirectories(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet/shared/Microsoft.NETCore.App"), "10.*")
+        .OrderBy(path => Version.Parse(Path.GetFileName(path))).Last()
+    : Path.Combine(game, "dotnet");
+string[] missing = ["System.Net.Sockets", "System.Net.Security", "System.Net.NameResolution"];
+var references = File.ReadAllLines(Path.Combine(game, "Cache/Dll/references.txt"))
+    .Select(path => File.Exists(Path.Combine(runtime, Path.GetFileName(path))) ? Path.Combine(runtime, Path.GetFileName(path)) : path)
+    .Concat(new[] { Path.Combine(runtime, "System.Security.Cryptography.dll") }.Where(File.Exists))
+    .Where(path => !missing.Contains(Path.GetFileNameWithoutExtension(path))).Distinct().ToArray();
+foreach (string name in missing)
+{
+    string path = Path.Combine(runtime, name + ".dll");
+    if (!File.Exists(path)) throw new Exception("Test requires the runtime DLL to exist: " + path);
+    Console.WriteLine($"Present on disk, excluded from MetadataReference: {AssemblyName.GetAssemblyName(path)}");
+}
+var sources = Directory.GetFiles(Path.Combine(addon, "Scripts"), "*.cs", SearchOption.AllDirectories)
+    .Select(path => (Path.GetFileName(path), File.ReadAllText(path))).ToArray();
+string output = Path.Combine(Path.GetTempPath(), "tanuki-starlight-" + Guid.NewGuid().ToString("N") + ".dll");
+try
+{
+    var reproduction = new[] { ("MissingNetworkReferences.cs", "using System.Net; using System.Net.Sockets; using System.Net.Security; public class MissingReferences { UdpClient? udp; SslStream? tls; public string Host() => Dns.GetHostName(); }") };
+    bool reproduced = !Compiler.Compile("MissingNetworkReferenceProbe", references, reproduction, output, false);
+    string reproductionLog = NebulaAndroid.NebulaLoader.MyPlugin.Log.Last;
+    if (!reproduced || !reproductionLog.Contains("CS1069") || !reproductionLog.Contains("CS0103"))
+        throw new Exception("Missing-reference regression was not reproduced.");
+    Console.WriteLine("PASS: reproduced CS1069/CS0103 with the unchanged Android compiler and present-but-unreferenced runtime DLLs.");
+    if (args.Contains("--expect-errors")) return;
+    bool succeeded = Compiler.Compile("TanukiStarlightCompatibility", references, sources, output, true);
+    if (!succeeded) throw new Exception("Android-mode compilation failed.");
+    using var stream = File.OpenRead(output);
+    using var pe = new PEReader(stream);
+    var metadata = pe.GetMetadataReader();
+    var assemblyReferences = metadata.AssemblyReferences.Select(handle => metadata.GetString(metadata.GetAssemblyReference(handle).Name)).ToArray();
+    if (assemblyReferences.Any(missing.Contains)) throw new Exception("Android output still has a static dependency on an excluded network assembly.");
+    var types = metadata.TypeDefinitions.Select(handle => metadata.GetString(metadata.GetTypeDefinition(handle).Name)).ToHashSet();
+    foreach (string role in new[] { "SuperHero", "EvilHero", "NGWord", "VoiceStone", "CloneRole", "ParrotTrainer", "WallEar", "BitCharacter", "Sonarman", "VoiceAuthenticationTask" })
+        if (!types.Contains(role)) throw new Exception("Role missing from Android-mode output: " + role);
+    Console.WriteLine($"PASS: {sources.Length} addon sources compiled with ANDROID; role definitions retained; no static Sockets/Security/NameResolution dependency.");
+}
+finally { if (File.Exists(output)) File.Delete(output); }

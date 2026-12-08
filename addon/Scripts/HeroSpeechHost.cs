@@ -13,6 +13,9 @@ using Nebula.Utilities;
 using Virial;
 using Virial.Attributes;
 using Virial.Runtime;
+#if ANDROID
+using UdpClient = TanukiBCL.Compatibility.RuntimeUdpClient;
+#endif
 
 namespace TanukiBCL.Roles;
 
@@ -80,6 +83,7 @@ public static class HeroSpeechHost
     }
     private static void Tick(List<object> jobs)
     {
+        if (!VoicePlatform.UsesDesktopBridge) return;
         if (socket == null) Open();
         for (int i = 0; i < 96 && socket!.Available > 0; i++) Read();
         long now = Now;

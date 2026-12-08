@@ -1,0 +1,23 @@
+global using System.Reflection;
+
+// Only the host's paths and logger are stubbed; Compiler.cs is linked unchanged.
+namespace NebulaAndroid.CSScriptAndroid
+{
+    internal static class PathHelpers { public static string NebulaLibsPath => ""; }
+}
+namespace NebulaAndroid.NebulaLoader
+{
+    internal static class MyPlugin { public static readonly TestLog Log = new(); }
+    internal sealed class TestLog
+    {
+        public string Last = "";
+        public void LogError(object message) => LogMessage(message);
+        public void LogMessage(object message)
+        {
+            Last = message.ToString()!;
+            var errors = Last.Split('\n').Where(line => line.StartsWith("[Error]")).ToArray();
+            foreach (var line in errors.Take(16)) Console.WriteLine(line);
+            Console.WriteLine($"Android compiler: {errors.Length} error(s).");
+        }
+    }
+}

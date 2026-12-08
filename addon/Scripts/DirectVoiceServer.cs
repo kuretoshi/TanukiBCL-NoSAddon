@@ -11,6 +11,12 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+#if ANDROID
+using TcpListener = TanukiBCL.Compatibility.RuntimeTcpListener;
+using TcpClient = TanukiBCL.Compatibility.RuntimeTcpClient;
+using Dns = TanukiBCL.Compatibility.RuntimeDns;
+using AndroidNetwork = TanukiBCL.Compatibility.AndroidNetwork;
+#endif
 
 namespace TanukiBCL.Roles;
 
@@ -36,12 +42,14 @@ public sealed class DirectVoiceServer : IDisposable
 
     public DirectVoiceServer(byte playerId, string directory, int port = 57742)
     {
+#if ANDROID
+        AndroidNetwork.EnsureTlsAvailable();
+#endif
         PlayerId = playerId;
         Directory.CreateDirectory(directory);
         CertificatePath = Path.Combine(directory, "direct-voice.cer");
         certificate = LoadCertificate(directory);
-        listener = new TcpListener(IPAddress.Any, port);
-        try { listener.Start(8); }
+        try { listener = new TcpListener(IPAddress.Any, port); listener.Start(8); }
         catch { certificate.Dispose(); throw; }
         _ = Accept();
     }
@@ -97,8 +105,13 @@ public sealed class DirectVoiceServer : IDisposable
         timeout.CancelAfter(TimeSpan.FromSeconds(5));
         try
         {
+#if ANDROID
+            using var stream = AndroidNetwork.CreateTlsStream(client.GetStream());
+            await AndroidNetwork.AuthenticateAsServerAsync(stream, certificate, timeout.Token);
+#else
             using var stream = new SslStream(client.GetStream(), false);
             await stream.AuthenticateAsServerAsync(new SslServerAuthenticationOptions { ServerCertificate = certificate }, timeout.Token);
+#endif
             string header = await ReadHeader(stream, timeout.Token);
             string? key = Header(header, "Sec-WebSocket-Key");
             if (!header.StartsWith("GET /voice HTTP/1.1\r\n", StringComparison.Ordinal) || key == null)
@@ -119,7 +132,12 @@ public sealed class DirectVoiceServer : IDisposable
             await Pump(stream, timeout.Token);
         }
         catch (Exception ex) when (ex is IOException || ex is SocketException || ex is OperationCanceledException
-            || ex is System.Security.Authentication.AuthenticationException || ex is FormatException || ex is ObjectDisposedException) { LastError = ex.Message; }
+#if ANDROID
+            || AndroidNetwork.IsAuthenticationException(ex)
+#else
+            || ex is System.Security.Authentication.AuthenticationException
+#endif
+            || ex is FormatException || ex is ObjectDisposedException) { LastError = ex.Message; }
         finally
         {
             lock (sync)

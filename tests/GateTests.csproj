@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup><Compile Include="../addon/Scripts/AndroidNetwork.cs" Link="AndroidNetwork.cs" /><Compile Include="../addon/Scripts/VoicePlatform.cs" Link="VoicePlatform.cs" /><Compile Include="AndroidNetworkTests.cs.txt" /></ItemGroup>
 <ItemGroup><Compile Remove="NGWordSubmission/**;VoiceAuthentication/**" /></ItemGroup>
 <ItemGroup><Compile Include="../addon/Scripts/CloneRound.cs" Link="CloneRound.cs" /><Compile Include="../addon/Scripts/ParrotBroadcast.cs" Link="ParrotBroadcast.cs" /></ItemGroup>
 <ItemGroup><Compile Include="../addon/Scripts/ParrotRound.cs" Link="ParrotRound.cs" /></ItemGroup>

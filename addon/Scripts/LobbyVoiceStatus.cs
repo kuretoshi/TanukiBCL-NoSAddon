@@ -22,6 +22,10 @@ public static class LobbyVoiceStatus
 
     public static void Preprocess(NebulaPreprocessor preprocessor)
     {
+#if ANDROID
+        TanukiBCL.Compatibility.AndroidNetwork.Report = message => NebulaAPI.Logging.NebulaLogger("TanukiNetwork").Error(message);
+#endif
+        if (!VoicePlatform.UsesDesktopBridge) return;
         new Harmony("tanuki.bcl.roles.lobbyVoiceStatus").Patch(
             AccessTools.Method(typeof(HudManager), nameof(HudManager.Update)),
             postfix: new HarmonyMethod(typeof(LobbyVoiceStatus), nameof(Update)));

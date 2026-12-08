@@ -9,6 +9,9 @@ using HarmonyLib;
 using Nebula.Modules;
 using Virial.Attributes;
 using Virial.Runtime;
+#if ANDROID
+using UdpClient = TanukiBCL.Compatibility.RuntimeUdpClient;
+#endif
 
 namespace TanukiBCL.Roles;
 
@@ -27,6 +30,8 @@ public static class HostVoiceRelay
 
     public static void Preprocess(NebulaPreprocessor preprocessor)
     {
+        // Keep the RPC receiver registered on Android, without polling PC BCL.
+        if (!VoicePlatform.UsesDesktopBridge) return;
         new Harmony("tanuki.bcl.roles.hostRelay").Patch(AccessTools.Method(typeof(HudManager), nameof(HudManager.Update)),
             postfix: new HarmonyMethod(typeof(HostVoiceRelay), nameof(Update)));
     }

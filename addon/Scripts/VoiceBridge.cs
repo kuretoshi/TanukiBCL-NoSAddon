@@ -5,18 +5,21 @@ using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+#if ANDROID
+using UdpClient = TanukiBCL.Compatibility.RuntimeUdpClient;
+#endif
 
 namespace TanukiBCL.Roles;
 
 // One endpoint per local role activation; no remote audio or game commands are accepted.
 public sealed class VoiceBridge : IDisposable
 {
-    private readonly UdpClient socket;
+    private readonly UdpClient? socket;
     private readonly string token = Guid.NewGuid().ToString("N");
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private readonly LoudnessGate gate = new();
-    private readonly string descriptorPath;
-    private readonly string descriptor;
+    private readonly string descriptorPath = "";
+    private readonly string descriptor = "";
     private long sequence = -1;
     private long directConsumed = -1;
     private long hostConsumed = -1;
@@ -42,6 +45,7 @@ public sealed class VoiceBridge : IDisposable
     {
         this.discoveryPort = discoveryPort;
         this.playerId = playerId;
+        if (!VoicePlatform.UsesDesktopBridge) return;
         socket = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
         socket.Client.Blocking = false;
         // Use the same environment variable as BetterCrewLink, including under
@@ -120,6 +124,9 @@ public sealed class VoiceBridge : IDisposable
             LatestRms = rms; LatestActive = active; lastSample = clock.Elapsed.TotalSeconds;
             return true;
         }
+        // Android/Web input arrives through the direct endpoint or host RPC.
+        // Do not require a desktop discovery socket or writable PC descriptor.
+        if (socket == null) return false;
         Discover();
         if (clock.Elapsed.TotalSeconds >= nextPublish)
         {
@@ -203,7 +210,7 @@ public sealed class VoiceBridge : IDisposable
 
     public void Dispose()
     {
-        socket.Dispose();
+        socket?.Dispose();
         discovery?.Dispose(); discovery = null;
         try
         {

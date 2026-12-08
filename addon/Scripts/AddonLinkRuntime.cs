@@ -19,6 +19,7 @@ public static class AddonLinkRuntime
     public static int Port => server?.Port ?? 0;
     public static void Update()
     {
+        if (!VoicePlatform.UsesDesktopBridge) return;
         var local = PlayerControl.LocalPlayer;
         var client = AmongUsClient.Instance;
         if (local == null || client == null || client.GameState is not (InnerNet.InnerNetClient.GameStates.Joined or InnerNet.InnerNetClient.GameStates.Started))

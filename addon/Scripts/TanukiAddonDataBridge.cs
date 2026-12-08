@@ -29,7 +29,7 @@ public static class TanukiAddonDataBridge
     }
     private static TanukiAddonDataApi? Discover()
     {
-        var types = AppDomain.CurrentDomain.GetAssemblies().Where(a => a.GetName().Name is "NebulaAPI" or "Nebula")
+        var types = AppDomain.CurrentDomain.GetAssemblies().Where(a => a.GetName().Name is "NebulaAPI" or "Nebula" or "NebulaAndroid")
             .SelectMany(a => a.GetExportedTypes()).Where(t => t.Name == "TBCLEvent" && typeof(Event).IsAssignableFrom(t)).ToArray();
         var result = types.Length == 1 ? TanukiAddonDataApi.TryCreate(types[0]) : null;
         Log(result == null ? "TBCLEvent not available; using legacy bridges." : "TBCLEvent AddonData bridge enabled.");

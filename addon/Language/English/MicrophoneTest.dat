@@ -8,4 +8,5 @@
 "tanuki.micTest.below" : "Below trigger"
 "tanuki.micTest.muted" : "Muted"
 "tanuki.micTest.offline" : "Offline: start a compatible BetterCrewLink."
+"tanuki.micTest.offlineMobile" : "Waiting for voice input: connect Tanuki BetterCrewLink for Android or Web."
 "tanuki.micTest.error" : "Unable to start microphone test."

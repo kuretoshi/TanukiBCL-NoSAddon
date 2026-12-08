@@ -1,4 +1,7 @@
 using TanukiBCL.Roles;
+#if ANDROID
+if (args.Contains("--android-network-test")) { await AndroidNetworkTests.Run(); await DirectVoiceTests.Run(); return; }
+#endif
 if (args.Contains("--clone-test")) { CloneTests.Run(Check); return; }
 if (args.Contains("--parrot-test")) { ParrotTests.Run(Check); return; }
 

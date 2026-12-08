@@ -7,6 +7,10 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+#if ANDROID
+using TcpListener = TanukiBCL.Compatibility.RuntimeTcpListener;
+using TcpClient = TanukiBCL.Compatibility.RuntimeTcpClient;
+#endif
 
 namespace TanukiBCL.Link;
 
@@ -76,7 +80,7 @@ public sealed class AddonLinkServer : IDisposable
         finally { clients.TryRemove(client, out _); client.Dispose(); }
     }
     private sealed class Peer { public bool Hello; public long Sequence; }
-    private async Task DispatchFrames(NetworkStream stream, System.Collections.Generic.List<string> frames, Peer peer)
+    private async Task DispatchFrames(Stream stream, System.Collections.Generic.List<string> frames, Peer peer)
     {
         foreach (string frame in frames)
         {

@@ -8,4 +8,5 @@
 "tanuki.micTest.below" : "ライン未満"
 "tanuki.micTest.muted" : "ミュート中"
 "tanuki.micTest.offline" : "ベタクル未接続：対応版を起動してください。"
+"tanuki.micTest.offlineMobile" : "音声入力待ち：Android・Web版のタヌキのベタクルを接続してください。"
 "tanuki.micTest.error" : "テスト開始に失敗しました。"

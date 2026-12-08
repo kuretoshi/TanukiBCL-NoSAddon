@@ -1,0 +1,43 @@
+{
+  "version": "0.1.0-β26",
+  "build": 65,
+  "tag": "v0.1.0-beta.26",
+  "baseCommit": "74deb3520a715ebc0fe04951f3332082655240ef",
+  "baseRelease": "v0.1.0-beta.25",
+  "date": "2026-12-09",
+  "asset": {
+    "name": "TanukiBCL-NoSAddon.zip",
+    "bytes": 12284932,
+    "sha256": "a9233e199d533393a225969609dffcab55565f52bd67e02e41026f38f7f912b0",
+    "entries": 248,
+    "scriptFiles": 122,
+    "allEntriesMatchSource": true,
+    "slashSeparatedPaths": true
+  },
+  "checks": {
+    "windowsNosCheck": { "passed": true, "errors": 0, "warnings": 0, "references": 206 },
+    "installedNosCompiler": "passed",
+    "unchangedPublicAndroidCompiler": "04de842decefef7d701a38bbc2c968b15ff4a1c6",
+    "missingReferenceReproduction": ["CS1069", "CS0103"],
+    "androidCompilationWithThreeNetworkReferencesRemoved": { "net6Metadata": "passed", "net10Metadata": "passed", "sources": 122 },
+    "androidOutputHasStaticNetworkAssemblyReferences": false,
+    "roleDefinitionsPreserved": ["SuperHero", "EvilHero", "NGWord", "VoiceStone", "CloneRole", "ParrotTrainer", "WallEar", "BitCharacter", "Sonarman", "VoiceAuthenticationTask"],
+    "windowsGateTests": "passed",
+    "androidBranchNetworkTestsOnWindows": { "net8.0.13": "passed", "net10.0.11": "passed" },
+    "addonLinkWindowsAndAndroidBranches": "passed",
+    "addonData": "passed",
+    "ngWordSubmission": "passed",
+    "voiceStone": "passed",
+    "sonarman": "passed",
+    "voiceAuthentication": "passed",
+    "bitCharacterAndCostumeMotion": "passed",
+    "defaultClientRejectsUntrustedTlsCertificate": "passed"
+  },
+  "androidDeviceTested": false,
+  "windowsInGamePlayTested": false,
+  "additionalRuntimeDllsBundled": false,
+  "certificateValidationDisabled": false,
+  "requiresDesktopBclDetectionOnAndroid": false,
+  "newAndroidWebSpeechOrRecordingIntegrationAdded": false,
+  "retiredDirectConnectionUiRestored": false
+}

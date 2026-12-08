@@ -6,6 +6,9 @@ using System.Net.Sockets;
 using Nebula;
 using Virial;
 using UnityEngine;
+#if ANDROID
+using Dns = TanukiBCL.Compatibility.RuntimeDns;
+#endif
 
 namespace TanukiBCL.Roles;
 
@@ -57,6 +60,9 @@ public static class DirectVoiceEndpoint
     {
         if (Current == null) return error.Length > 0 ? error
             : PlayerControl.LocalPlayer == null || LobbyBehaviour.Instance == null ? T("lobbyRequired") : T("hint");
+#if ANDROID
+        if (!Current.OwnsInput(Current.PlayerId) && Current.LastError.Length > 0) return Current.LastError;
+#endif
         return NebulaAPI.Language.Translate(Current.OwnsInput(Current.PlayerId) ? "tanuki.directVoice.connected" : "tanuki.directVoice.waiting")
             + "\n<size=65%><nobr>" + Address + "</nobr></size>"
             + (notice.Length > 0 ? "\n" + notice : "");

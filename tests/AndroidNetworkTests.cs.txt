@@ -1,0 +1,64 @@
+#if ANDROID
+using System.Net;
+using System.Net.Sockets;
+using System.Security.Authentication;
+using TanukiBCL.Compatibility;
+using TanukiBCL.Roles;
+
+public static class AndroidNetworkTests
+{
+    private static void Check(bool ok, string message) { if (!ok) throw new Exception(message); }
+    public static async Task Run()
+    {
+        Check(!VoicePlatform.UsesDesktopBridge, "Android must not require desktop BCL");
+        string unusedDirectory = Path.Combine(Path.GetTempPath(), "tanuki-unused-desktop-" + Guid.NewGuid().ToString("N"));
+        using (var bridge = new VoiceBridge(7, directory: unusedDirectory))
+        {
+            Check(bridge.DescriptorPath == "" && !Directory.Exists(unusedDirectory), "Android must not create a PC discovery file");
+            Check(!bridge.TryReadSample(out _, out _, out _) && !bridge.Connected, "Android without voice input stays disconnected");
+            HostVoiceRelay.Feed.Store(7, .6, true, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), "3.2.47");
+            Check(bridge.TryReadSample(out _, out double rms, out bool active) && rms == .6 && active && bridge.LatestFromHostRelay,
+                "Android consumes host voice RPC without desktop discovery");
+        }
+        HostVoiceRelay.Feed.Store(7, 0, false, 0);
+        using (var udp = new RuntimeUdpClient(new IPEndPoint(IPAddress.Loopback, 0)))
+        using (var sender = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)))
+        {
+            udp.Client.Blocking = false;
+            var endpoint = (IPEndPoint)udp.Client.LocalEndPoint;
+            await sender.SendAsync(new byte[] { 1, 2, 3 }, endpoint);
+            for (int i = 0; i < 100 && udp.Available == 0; i++) await Task.Delay(10);
+            var remote = new IPEndPoint(IPAddress.Any, 0);
+            Check(udp.Receive(ref remote).SequenceEqual(new byte[] { 1, 2, 3 }) && remote.Port == ((IPEndPoint)sender.Client.LocalEndPoint!).Port,
+                "runtime UDP copies the ref endpoint back");
+            udp.Send(new byte[] { 4 }, 1, remote);
+            var reply = await sender.ReceiveAsync().WaitAsync(TimeSpan.FromSeconds(3));
+            Check(reply.Buffer.SequenceEqual(new byte[] { 4 }), "runtime UDP reply");
+            try { using var duplicate = new RuntimeUdpClient(endpoint); throw new Exception("Expected bind failure"); }
+            catch (SocketException) { }
+        }
+        var listener = new RuntimeTcpListener(IPAddress.Loopback, 0);
+        listener.Start(1);
+        try
+        {
+            using var cancel = new CancellationTokenSource();
+            var pending = listener.AcceptTcpClientAsync(cancel.Token);
+            cancel.Cancel();
+            try { await pending; throw new Exception("Expected accept cancellation"); }
+            catch (OperationCanceledException) { }
+        }
+        finally { listener.Stop(); }
+        Check(RuntimeDns.GetHostAddresses("localhost").Any(IPAddress.IsLoopback), "runtime DNS");
+        Check(AndroidNetwork.IsAuthenticationException(new AuthenticationException()) && !AndroidNetwork.IsAuthenticationException(new IOException()),
+            "TLS authentication exception classification");
+        try { AndroidNetwork.Resolve("Tanuki.Missing.Network.Test", "Missing.Type"); throw new Exception("Expected missing dependency"); }
+        catch (IOException ex) { Check(ex.InnerException is FileNotFoundException && ex.Message.Contains("Tanuki.Missing.Network.Test"), "missing dependency is explicit and recoverable"); }
+        try { AndroidNetwork.Invoke(typeof(AndroidNetworkTests).GetMethod(nameof(MissingNativeApi))!, null); throw new Exception("Expected missing native dependency"); }
+        catch (IOException ex) { Check(ex.InnerException is DllNotFoundException && ex.Message.Contains(nameof(MissingNativeApi)), "missing native capability is reported without losing the cause"); }
+        // An unavailable optional dependency must not poison other capabilities.
+        Check(RuntimeDns.GetHostAddresses("localhost").Length > 0, "unrelated capability remains usable");
+        Console.WriteLine("PASS Android policy: no PC discovery; host input preserved; runtime UDP/ref endpoints, TCP cancellation, DNS, original exceptions and missing-dependency isolation.");
+    }
+    public static void MissingNativeApi() => throw new DllNotFoundException("Tanuki test native dependency");
+}
+#endif

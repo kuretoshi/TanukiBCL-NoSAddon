@@ -59,6 +59,13 @@ public static class DirectVoiceTests
         try
         {
             using var server = new DirectVoiceServer(7, directory, 0);
+            using (var untrusted = new ClientWebSocket())
+            {
+                bool rejected = false;
+                try { await untrusted.ConnectAsync(new Uri($"wss://localhost:{server.Port}/voice"), CancellationToken.None); }
+                catch (WebSocketException) { rejected = true; }
+                Check(rejected, "untrusted server certificate is rejected by default");
+            }
             ClientWebSocket wrong;
             try { wrong = await Open(server, new string('a', 32)); }
             catch { throw new Exception("Server TLS: " + server.LastError); }

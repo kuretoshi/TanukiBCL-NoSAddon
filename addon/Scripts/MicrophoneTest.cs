@@ -61,7 +61,7 @@ public static class MicrophoneTest
         if (bridge == null) return error == null ? T("hint") : T("error");
         try { bridge.TryReadSample(out _, out _, out _); }
         catch (Exception ex) { error = ex.Message; Stop(); return T("error"); }
-        if (!bridge.Connected) return T("offline");
+        if (!bridge.Connected) return T(VoicePlatform.UsesDesktopBridge ? "offline" : "offlineMobile");
         double rms = bridge.LatestActive ? bridge.LatestRms : 0;
         float db = rms > 0 ? (float)(20 * Math.Log10(rms)) : -60;
         float level = Math.Clamp((db + 60) / 60 * 100, 0, 100);

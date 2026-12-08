@@ -2,8 +2,8 @@
   "Id": "tanuki.bcl.roles",
   "Name": "タヌキ丼（タヌキのアドオン）",
   "Author": "kuretoshi",
-  "Description": "タヌキのベタクルと連動する役職・タスクを追加するアドオンです。<br>0.1.0-β25 / NoS Snapshot 26.11.27a以降 / 対応：タヌキのベタクル v3.2.72以降",
-  "Version": "0.1.0-β25",
-  "Build": 64,
+  "Description": "タヌキのベタクルと連動する役職・タスクを追加するアドオンです。<br>0.1.0-β26 / NoS Snapshot 26.11.27a以降 / 対応：タヌキのベタクル v3.2.72以降 / Android Starlightコンパイル対応（実機未検証）",
+  "Version": "0.1.0-β26",
+  "Build": 65,
   "Dependency": []
 }
