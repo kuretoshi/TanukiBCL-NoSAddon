@@ -9,7 +9,6 @@ using Virial.Configuration;
 using Virial.Events.Game;
 using Virial.Events.Player;
 using Virial.Game;
-using Virial.Text;
 using UnityEngine;
 
 namespace TanukiBCL.Roles;
@@ -104,7 +103,7 @@ public sealed class LimitSpeech : DefinedAllocatableModifierTemplate, DefinedAll
             if (Action.GetValue() == 0) { if (!muted) MuteRpc.Invoke((MyPlayer, true)); return; }
             if (killPending || clock.Elapsed.TotalSeconds < retryAt) return;
             killPending = true;
-            MyPlayer.Suicide(PlayerStates.Suicide, null, MeetingHud.Instance != null ? KillParameter.MeetingKill : KillParameter.NormalKill,
+            MyPlayer.Suicide(AddonDeathStates.LimitSpeech, null, MeetingHud.Instance != null ? KillParameter.MeetingKill : KillParameter.NormalKill,
                 result => { if (result != KillResult.Kill) { killPending = false; retryAt = clock.Elapsed.TotalSeconds + 1; } });
         }
         private void ShowCountdown()

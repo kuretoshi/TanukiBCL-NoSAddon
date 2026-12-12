@@ -120,7 +120,8 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
         if (HeroTransformState.Misfires(kind, target.Role.Role.Category == RoleCategory.CrewmateRole))
             MyPlayer.Suicide(PlayerStates.Misfired, null, KillParameter.NormalKill);
         else
-            MyPlayer.MurderPlayer(target, PlayerStates.Dead, null, KillParameter.NormalKill);
+            MyPlayer.MurderPlayer(target, kind == HeroKind.Super ? AddonDeathStates.SuperHero : AddonDeathStates.EvilHero,
+                null, KillParameter.NormalKill);
         button.StartCoolDown();
     }
     [OnlyMyPlayer]

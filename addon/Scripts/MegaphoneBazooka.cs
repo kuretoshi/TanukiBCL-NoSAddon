@@ -17,7 +17,6 @@ using Virial.Events.Game.Meeting;
 using Virial.Events.Player;
 using Virial.Game;
 using Virial.Helpers;
-using Virial.Text;
 using UnityEngine;
 using Player = Virial.Game.Player;
 
@@ -228,7 +227,7 @@ public sealed class MegaphoneBazooka : DefinedSingleAbilityRoleTemplate<Megaphon
                 var position = target.TruePosition;
                 if (!MegaphoneCharge.Hits(position.x - originX, position.y - originY, angle, width)) continue;
                 attempted.Add(target.PlayerId);
-                MyPlayer.MurderPlayer(target, PlayerStates.Dead, null, KillParameter.RemoteKill);
+                MyPlayer.MurderPlayer(target, AddonDeathStates.MegaphoneLaser, null, KillParameter.RemoteKill);
             }
         }
         private void Cancel()

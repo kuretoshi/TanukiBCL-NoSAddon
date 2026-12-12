@@ -9,7 +9,6 @@ using Virial.Configuration;
 using Virial.Events.Game;
 using Virial.Events.Game.Meeting;
 using Virial.Game;
-using Virial.Text;
 using UnityEngine;
 
 namespace TanukiBCL.Roles;
@@ -92,7 +91,7 @@ public sealed class Talkative : DefinedAllocatableModifierTemplate, DefinedAlloc
                     countdown.Sample(rms, active, clock.Elapsed.TotalSeconds, Threshold, Duration))
                 {
                     killPending = true;
-                    MyPlayer.Suicide(PlayerStates.Suicide, null, inMeeting ? KillParameter.MeetingKill : KillParameter.NormalKill,
+                    MyPlayer.Suicide(AddonDeathStates.Talkative, null, inMeeting ? KillParameter.MeetingKill : KillParameter.NormalKill,
                         result => { if (!MyPlayer.IsDead) { killPending = false; countdown.Reset(); } });
                 }
             }

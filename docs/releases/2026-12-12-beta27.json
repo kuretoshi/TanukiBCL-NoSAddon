@@ -1,0 +1,43 @@
+{
+  "version": "0.1.0-β27",
+  "build": 66,
+  "tag": "v0.1.0-beta.27",
+  "baseCommit": "e6f584a9b3a8300180b038815cd3aa4c3b5eb34f",
+  "baseRelease": "v0.1.0-beta.26",
+  "date": "2026-12-12",
+  "asset": {
+    "name": "TanukiBCL-NoSAddon.zip",
+    "bytes": 12286085,
+    "sha256": "74df664b4d328b34ed0c40519eadee9ffd6c43db016f0acc3246602c34c37477",
+    "entries": 251,
+    "scriptFiles": 123,
+    "allEntriesMatchSource": true,
+    "slashSeparatedPaths": true
+  },
+  "deathStates": {
+    "state.tanukiMegaphoneLaser": "蒸発",
+    "state.tanukiSuperHero": "正義執行",
+    "state.tanukiEvilHero": "闇討ち",
+    "state.tanukiBibiri": "驚死",
+    "state.tanukiTalkative": "無言死",
+    "state.tanukiLimitSpeech": "発言超過",
+    "state.tanukiNGWord": "禁句死"
+  },
+  "checks": {
+    "windowsNosCheck": { "passed": true, "errors": 0, "warnings": 0, "references": 206 },
+    "androidCompilationWithThreeNetworkReferencesRemoved": { "net10Metadata": "passed", "sources": 123 },
+    "androidOutputHasStaticNetworkAssemblyReferences": false,
+    "windowsGateTests": "passed",
+    "addonLink": "passed",
+    "addonData": "passed",
+    "ngWordSubmission": "passed",
+    "voiceStone": "passed",
+    "sonarman": "passed",
+    "voiceAuthentication": "passed",
+    "bitCharacterAndCostumeMotion": "passed",
+    "japaneseAndEnglishDeathTranslations": "passed"
+  },
+  "customDeathStatesInGameTested": false,
+  "customDeathStatesMultiplayerTested": false,
+  "androidDeviceTested": false
+}

@@ -7,7 +7,6 @@ using Virial.Assignable;
 using Virial.Configuration;
 using Virial.Events.Game;
 using Virial.Game;
-using Virial.Text;
 using UnityEngine;
 
 namespace TanukiBCL.Roles;
@@ -104,7 +103,7 @@ public sealed class NGWord : DefinedAllocatableModifierTemplate, DefinedAllocata
                 HeroSpeechHost.IsPresent(IntroCutscene.Instance) || HeroSpeechHost.IsPresent(ExileController.Instance)) return;
             if (HeroSpeechHost.IsPresent(MeetingHud.Instance) && !Meetings) return;
             used = true;
-            MyPlayer.Suicide(PlayerStates.Suicide, null, HeroSpeechHost.IsPresent(MeetingHud.Instance) ? KillParameter.MeetingKill : KillParameter.NormalKill);
+            MyPlayer.Suicide(AddonDeathStates.NGWord, null, HeroSpeechHost.IsPresent(MeetingHud.Instance) ? KillParameter.MeetingKill : KillParameter.NormalKill);
         }
         private void Update(GameUpdateEvent ev)
         {

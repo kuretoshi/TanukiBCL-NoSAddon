@@ -8,7 +8,6 @@ using Virial.Attributes;
 using Virial.Configuration;
 using Virial.Events.Game;
 using Virial.Game;
-using Virial.Text;
 using UnityEngine;
 
 namespace TanukiBCL.Roles;
@@ -81,7 +80,7 @@ public sealed class Bibiri : DefinedAllocatableModifierTemplate, DefinedAllocata
                 if (bridge != null && bridge.Poll(eligible, Threshold, 0))
                 {
                     killPending = true;
-                    MyPlayer.Suicide(PlayerStates.Suicide, null, MeetingHud.Instance != null ? KillParameter.MeetingKill : KillParameter.NormalKill,
+                    MyPlayer.Suicide(AddonDeathStates.Bibiri, null, MeetingHud.Instance != null ? KillParameter.MeetingKill : KillParameter.NormalKill,
                         result => {
                             if (result == KillResult.Kill) BibiriEcho.Notify(MyPlayer.PlayerId);
                             else killPending = false;
