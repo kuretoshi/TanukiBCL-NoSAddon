@@ -3,6 +3,14 @@ using TanukiBCL.Roles;
 void Check(bool ok, string name) { if (!ok) throw new Exception(name); }
 Check(VoiceStoneRules.TryWord("ねこ", 8, out var word) && word == "ねこ", "Japanese word");
 Check(VoiceStoneRules.Width("インポスター", .5f) == 3f && VoiceStoneRules.Width("ねこ", .5f) == 1f, "Character-proportional width");
+Check(VoiceStoneRules.Size("インポスター", .5f, false) == (3f, .5f) &&
+    VoiceStoneRules.Size("インポスター", .5f, true) == (.5f, 3f), "Collision bounds follow the text axis");
+var horizontalFirst = VoiceStoneRules.LetterCenter(0, 2, .5f, false);
+var horizontalLast = VoiceStoneRules.LetterCenter(1, 2, .5f, false);
+var verticalFirst = VoiceStoneRules.LetterCenter(0, 2, .5f, true);
+var verticalLast = VoiceStoneRules.LetterCenter(1, 2, .5f, true);
+Check(horizontalFirst.x < horizontalLast.x && horizontalFirst.y == horizontalLast.y &&
+    verticalFirst.y > verticalLast.y && verticalFirst.x == verticalLast.x, "Letters read left to right or top to bottom");
 Check(VoiceStoneRules.TryWord("ＴＡＳＫ", 4, out word) && word == "TASK", "Compatibility normalization");
 foreach (var invalid in new[] { "", "猫 犬", "<b>猫", "猫\n", "🐈", "長すぎる単語です", "\ud800" })
     Check(!VoiceStoneRules.TryWord(invalid, 4, out _), "Reject invalid or oversized word: " + invalid);
@@ -25,6 +33,9 @@ Check(state.Arm(5, 160, 5), "Next recording");
 state.Cancel();
 Check(!state.Accept(5, 162, "猫", 8, out _) && !state.Waiting, "Cancellation ends pending recognition");
 Check(!state.Arm(6, 170, double.NaN), "Reject invalid timer");
+Check(state.Arm(6, 170, 5, vertical: true) && !state.Arm(7, 171, 5) &&
+    state.Accept(6, 172, "猫", 8, out _) && state.Vertical, "Placement uses the orientation from its own request");
+Check(state.Arm(7, 180, 5) && !state.Vertical, "Next request can switch back to horizontal");
 var stable = new VoiceStoneRequest();
 Check(stable.Arm(1, 50.123456, 5, 1700000000000), "Stable deadline fixture");
 Check(stable.SpeechExpiresUtc == 1700000005000, "UTC deadline captured once at arm, without polling clock conversion");

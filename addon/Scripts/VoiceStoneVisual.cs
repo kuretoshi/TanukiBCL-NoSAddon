@@ -11,7 +11,7 @@ using Color = UnityEngine.Color;
 
 namespace TanukiBCL.Roles;
 
-// One solid collider per word; the rendered stone letters use equal-width cells.
+// One solid collider per word; the rendered stone letters use evenly spaced cells.
 public sealed class VoiceStoneVisual : IDisposable
 {
     public static readonly Image Icon = VoiceRoleIcons.VoiceStone;
@@ -25,7 +25,7 @@ public sealed class VoiceStoneVisual : IDisposable
     private bool disposed;
     public bool Expired => disposed;
 
-    public VoiceStoneVisual(string word, float x, float y, float characterWidth, float seconds)
+    public VoiceStoneVisual(string word, float x, float y, float characterWidth, float seconds, bool vertical)
     {
         var template = PlayerControl.LocalPlayer?.cosmetics?.nameText;
         if (template == null || template.font == null) throw new InvalidOperationException("Stone text template unavailable.");
@@ -36,30 +36,33 @@ public sealed class VoiceStoneVisual : IDisposable
         collider = root.AddComponent<BoxCollider2D>();
         collider.enabled = false;
         collider.isTrigger = false;
-        collider.size = new Vector2(VoiceStoneRules.Width(word, characterWidth), .5f);
-        collider.offset = new Vector2(0, .15f);
+        var size = VoiceStoneRules.Size(word, characterWidth, vertical);
+        collider.size = new Vector2(size.width, size.height);
+        collider.offset = new Vector2(0, VoiceStoneRules.CenterY);
         try
         {
-            BuildLetters(template, word, characterWidth);
+            BuildLetters(template, word, characterWidth, vertical);
             collider.enabled = true;
             BindLocalCollider();
             VoiceStoneImpactSound.Play(root, new Vector2(x, y));
         }
         catch { Dispose(); throw; }
     }
-    private void BuildLetters(TextMeshPro template, string word, float width)
+    private void BuildLetters(TextMeshPro template, string word, float characterSize, bool vertical)
     {
         var elements = StringInfo.GetTextElementEnumerator(word);
         int index = 0, count = VoiceStoneRules.Count(word);
+        float glyphWidth = (vertical ? Math.Min(characterSize, VoiceStoneRules.Thickness) : characterSize) * .9f;
+        float glyphHeight = vertical ? Math.Min(.65f, characterSize * .9f) : .65f;
         while (elements.MoveNext())
         {
             string letter = elements.GetTextElement();
-            float x = (index++ - (count - 1) / 2f) * width;
-            Letter(template, letter, width, new Vector3(x + .045f, .205f, .02f), new Color(.22f, .25f, .29f));
-            Letter(template, letter, width, new Vector3(x, .25f, -.01f), new Color(.69f, .73f, .77f));
+            var center = VoiceStoneRules.LetterCenter(index++, count, characterSize, vertical);
+            Letter(template, letter, glyphWidth, glyphHeight, new Vector3(center.x + .045f, center.y - .045f, .02f), new Color(.22f, .25f, .29f));
+            Letter(template, letter, glyphWidth, glyphHeight, new Vector3(center.x, center.y, -.01f), new Color(.69f, .73f, .77f));
         }
     }
-    private void Letter(TextMeshPro template, string value, float width, Vector3 position, Color color)
+    private void Letter(TextMeshPro template, string value, float width, float height, Vector3 position, Color color)
     {
         var text = UnityEngine.Object.Instantiate(template, root.transform);
         for (int i = text.transform.childCount - 1; i >= 0; i--)
@@ -88,7 +91,7 @@ public sealed class VoiceStoneVisual : IDisposable
         text.gameObject.SetActive(true);
         text.ForceMeshUpdate();
         var bounds = text.textBounds;
-        text.transform.localScale = new Vector3(width * .9f / Math.Max(.01f, bounds.size.x), .65f / Math.Max(.01f, bounds.size.y), 1f);
+        text.transform.localScale = new Vector3(width / Math.Max(.01f, bounds.size.x), height / Math.Max(.01f, bounds.size.y), 1f);
     }
     private void BindLocalCollider()
     {

@@ -58,8 +58,8 @@ public sealed class VoiceStone : DefinedRoleTemplate, DefinedRole, IAssignableDo
         [OnlyMyPlayer]
         private void BlockWin(PlayerBlockWinEvent ev) => ev.SetBlockedIf(ev.GameEnd == NebulaGameEnd.CrewmateWin);
     }
-    private static readonly RemoteProcess<(Player player, int sequence, bool neural)> ArmRpc = new("TanukiVoiceStoneArmV3",
-        (m, _) => m.player.Role.GetAbility<Ability>()?.Begin(m.sequence, m.neural));
+    private static readonly RemoteProcess<(Player player, int sequence, bool neural, bool vertical)> ArmRpc = new("TanukiVoiceStoneArmV4",
+        (m, _) => m.player.Role.GetAbility<Ability>()?.Begin(m.sequence, m.neural, m.vertical));
     private static readonly RemoteProcess<(Player player, int sequence, string word, float x, float y)> PlaceRpc = new("TanukiVoiceStonePlaceV1",
         (m, _) => m.player.Role.GetAbility<Ability>()?.Place(m.sequence, m.word, m.x, m.y));
     public sealed class Ability : AbstractPlayerAbility, IPlayerAbility
@@ -70,6 +70,7 @@ public sealed class VoiceStone : DefinedRoleTemplate, DefinedRole, IAssignableDo
         private ModAbilityButton? button;
         private IVisualTimer? normalCooldown, retryCooldown;
         private double nextUse;
+        private bool verticalPlacement;
         private double Now => UnityEngine.Time.unscaledTimeAsDouble;
         private bool Alive => !MyPlayer.IsDead && !MyPlayer.IsDisconnected;
         private bool Listening => request.Waiting && Now < request.RecordUntil;
@@ -78,6 +79,7 @@ public sealed class VoiceStone : DefinedRoleTemplate, DefinedRole, IAssignableDo
             !HeroSpeechHost.IsPresent(MeetingHud.Instance) && !HeroSpeechHost.IsPresent(IntroCutscene.Instance) &&
             !HeroSpeechHost.IsPresent(ExileController.Instance);
         private bool Eligible => Available && MyPlayer.CanMove;
+        private bool CanChangeOrientation => Eligible && !request.Waiting;
         public bool SpeechEligible => Available;
         public object SpeechJob => new { playerId = MyPlayer.PlayerId, kind = "stone", request = request.Waiting ? request.Sequence : 0,
             expires = request.Waiting ? request.SpeechExpiresUtc : 0,
@@ -93,12 +95,22 @@ public sealed class VoiceStone : DefinedRoleTemplate, DefinedRole, IAssignableDo
             button.EffectTimer = new HeroTransformTimer(() => Math.Max(0, request.RecordUntil - Now), () => (float)Wait, () => Listening);
             normalCooldown = button.CoolDownTimer;
             retryCooldown = NebulaAPI.Modules.Timer(this, .5f);
-            button.OnClick = _ => ArmRpc.Invoke((MyPlayer, ++nextSequence, HeroSpeechHost.NeuralFor(MyPlayer.PlayerId)));
+            button.OnClick = _ => ArmRpc.Invoke((MyPlayer, ++nextSequence, HeroSpeechHost.NeuralFor(MyPlayer.PlayerId), verticalPlacement));
             button.StartCoolDown();
+
+            var orientation = NebulaAPI.Modules.AbilityButton(this, player, VirtualKeyInput.SecondaryAbility, 0f,
+                "tanukiVoiceStone.horizontal", VoiceStoneVisual.Icon, _ => CanChangeOrientation, _ => Available);
+            orientation.OnClick = control =>
+            {
+                if (!CanChangeOrientation) return;
+                verticalPlacement = !verticalPlacement;
+                control.SetLabel(verticalPlacement ? "tanukiVoiceStone.vertical" : "tanukiVoiceStone.horizontal");
+            };
         }
-        internal void Begin(int sequence, bool neural)
+        internal void Begin(int sequence, bool neural, bool vertical)
         {
-            if (!Eligible || Now + .75 < nextUse || !request.Arm(sequence, Now, Wait, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), neural)) return;
+            if (!Eligible || Now + .75 < nextUse ||
+                !request.Arm(sequence, Now, Wait, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), neural, vertical)) return;
             nextUse = Now + (float)Cooldown;
             Log("Listening request=" + sequence);
             if (AmOwner && button != null) { button.CoolDownTimer = normalCooldown; button.StartEffect(); button.StartCoolDown(); }
@@ -126,13 +138,13 @@ public sealed class VoiceStone : DefinedRoleTemplate, DefinedRole, IAssignableDo
             if (Math.Abs(position.x - x) > 2f || Math.Abs(position.y - y) > 2f ||
                 !request.Accept(sequence, Now, word, Maximum, out string accepted, 1)) return;
             while (stones.Count >= (int)Limit) { stones[0].Dispose(); stones.RemoveAt(0); }
-            CreateStone(accepted, x, y);
+            CreateStone(accepted, x, y, request.Vertical);
             Log("Placed request=" + sequence);
             StopListening();
         }
-        private void CreateStone(string word, float x, float y)
+        private void CreateStone(string word, float x, float y, bool vertical)
         {
-            try { stones.Add(new VoiceStoneVisual(word, x, y, CharacterWidth, Lifetime)); }
+            try { stones.Add(new VoiceStoneVisual(word, x, y, CharacterWidth, Lifetime, vertical)); }
             catch (Exception ex) { NebulaAPI.Logging.NebulaLogger("TanukiVoiceStone").Error(ex.ToString()); }
         }
         private void Update(GameUpdateEvent ev)

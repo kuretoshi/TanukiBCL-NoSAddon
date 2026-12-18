@@ -1,0 +1,38 @@
+{
+  "version": "0.1.0-β28",
+  "build": 67,
+  "tag": "v0.1.0-beta.28",
+  "baseCommit": "7219b42ada2651b1e94a8f2d8f00d2f38e49e4fd",
+  "baseRelease": "v0.1.0-beta.27",
+  "date": "2026-12-18",
+  "worktree": "D:\\VSCode\\TanukiBCL-release-3.2.62\\addon",
+  "asset": {
+    "name": "TanukiBCL-NoSAddon.zip",
+    "bytes": 12286643,
+    "sha256": "e7bdbff4115f22ed4a93fa411e6073f5de10e44460348851e8db8f8d13bbe9f5",
+    "entries": 251,
+    "scriptFiles": 123,
+    "allEntriesMatchSource": true,
+    "slashSeparatedPaths": true
+  },
+  "checks": {
+    "windowsNosCheck": {
+      "warnings": 0,
+      "errors": 0,
+      "passed": true,
+      "references": 206
+    },
+    "androidCompilationWithThreeNetworkReferencesRemoved": {
+      "net10Metadata": "passed",
+      "sources": 123
+    },
+    "androidOutputHasStaticNetworkAssemblyReferences": false,
+    "voiceStoneOrientationGeometryAndRequestTests": "passed",
+    "windowsGateTests": "passed"
+  },
+  "orientationRpc": "TanukiVoiceStoneArmV4",
+  "requiresSameAddonVersionForAllPlayers": true,
+  "orientationInGameTested": false,
+  "orientationMultiplayerTested": false,
+  "androidDeviceTested": false
+}
