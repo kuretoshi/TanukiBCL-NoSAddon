@@ -13,6 +13,7 @@ for (int seed = 0; seed < 100; seed++)
     Check(result.Count == n, "Every recipient assigned");
     Check(result.Values.Select(e => e.Display).Distinct().Count() == n, "Every submitted entry used once");
     Check(result.All(p => p.Value.Display != "word" + p.Key), "No self assignment");
+    Check(result.All(p => p.Value.AuthorId.HasValue && p.Value.AuthorId != p.Key && p.Value.Display == "word" + p.Value.AuthorId), "Each assignment preserves the actual submitting player");
     foreach (int count in new[] { 1, n - 1, n, n + 5 })
     {
         var limited = round.Allocate(new Random(seed), count)!;

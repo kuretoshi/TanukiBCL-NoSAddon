@@ -8,12 +8,22 @@ public sealed class NGWordEntry
 {
     public readonly string Display;
     public readonly string[] Words;
-    public NGWordEntry(string display, string[] words) { Display = display; Words = words; }
-    public int[] Encode(int request) => new[] { request }.Concat(string.Join("|", Words).Select(c => (int)c)).ToArray();
+    public readonly byte? AuthorId;
+    public NGWordEntry(string display, string[] words, byte? authorId = null) { Display = display; Words = words; AuthorId = authorId; }
+    public NGWordEntry WithAuthor(byte player) => new(Display, Words, player);
+    public int[] Encode(int request) => (AuthorId.HasValue ? new[] { request, -1, (int)AuthorId.Value } : new[] { request })
+        .Concat(string.Join("|", Words).Select(c => (int)c)).ToArray();
     public static NGWordEntry? Decode(int[] args)
     {
-        if (args.Length < 3 || args.Length > 128 || args[0] < 1 || args.Skip(1).Any(c => c < 32 || c > 65535)) return null;
-        try { return NGWordList.Parse(new string(args.Skip(1).Select(c => (char)c).ToArray())).FirstOrDefault(); }
+        if (args.Length < 3 || args.Length > 130 || args[0] < 1) return null;
+        bool hasAuthor = args[1] == -1;
+        int offset = hasAuthor ? 3 : 1;
+        if (hasAuthor && (args[2] < 0 || args[2] > 255) || args.Length < offset + 2 || args.Skip(offset).Any(c => c < 32 || c > 65535)) return null;
+        try
+        {
+            var entry = NGWordList.Parse(new string(args.Skip(offset).Select(c => (char)c).ToArray())).FirstOrDefault();
+            return hasAuthor ? entry?.WithAuthor((byte)args[2]) : entry;
+        }
         catch (ArgumentException) { return null; }
     }
 }

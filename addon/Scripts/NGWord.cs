@@ -84,20 +84,30 @@ public sealed class NGWord : DefinedAllocatableModifierTemplate, DefinedAllocata
         DefinedModifier RuntimeModifier.Modifier => MyRole;
         private readonly NGWordEntry? entry;
         private readonly int request;
+        private string? authorName;
         private bool used;
         private TMPro.TextMeshPro? text;
         private bool meetingText;
         private readonly NGWordNameLabel nameLabel = new();
         public Instance(Player player, int[] args) : base(player)
         { entry = NGWordEntry.Decode(args); request = args.Length > 0 ? args[0] : 0; }
-        void RuntimeAssignable.OnActivated() { }
+        void RuntimeAssignable.OnActivated()
+        {
+            if (entry?.AuthorId is byte id) authorName = NebulaAPI.CurrentGame?.GetPlayer(id)?.Name;
+        }
         void RuntimeAssignable.DecorateNameConstantly(ref string name, bool canSeeAllInfo, bool inEndScene)
         {
             if (AmOwner || canSeeAllInfo || inEndScene) name += ModifierIcons.Tag(MyRole);
             // NoS builds the result role history with inEndScene=true, including
             // living players and former modifier instances. Never reveal it in play.
             if (inEndScene && entry != null)
-                name += " [" + string.Format(NebulaAPI.Language.Translate("role.tanukiNGWord.resultWord"), entry.Display) + "]";
+            {
+                string setter = entry.AuthorId.HasValue ? authorName ?? NebulaAPI.CurrentGame?.GetPlayer(entry.AuthorId.Value)?.Name ??
+                    NebulaAPI.Language.Translate("role.tanukiNGWord.resultUnknown") : NebulaAPI.Language.Translate("role.tanukiNGWord.resultList");
+                setter = setter.Replace("<", "＜").Replace(">", "＞");
+                name += " [" + string.Format(NebulaAPI.Language.Translate("role.tanukiNGWord.resultWord"), entry.Display) +
+                    " / " + string.Format(NebulaAPI.Language.Translate("role.tanukiNGWord.resultAuthor"), setter) + "]";
+            }
         }
         public bool SpeechEligible => !NGWordSubmission.Waiting && entry != null && !used && !MyPlayer.IsDead && !MyPlayer.IsDisconnected &&
             AmongUsClient.Instance != null && AmongUsClient.Instance.GameState == InnerNet.InnerNetClient.GameStates.Started &&

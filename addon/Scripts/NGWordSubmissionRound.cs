@@ -15,7 +15,7 @@ public sealed class NGWordSubmissionRound
     public bool Submit(byte player, string value)
     {
         if (!players.Contains(player) || words.ContainsKey(player) || !TryParse(value, out var entry)) return false;
-        words.Add(player, entry!);
+        words.Add(player, entry!.WithAuthor(player));
         return true;
     }
     public static bool TryParse(string value, out NGWordEntry? entry)

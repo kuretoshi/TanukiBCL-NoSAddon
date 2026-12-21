@@ -15,5 +15,12 @@ static class NGWordTests
             check(rejected, "NG malformed word file rejected: " + bad);
         }
         check(NGWordEntry.Decode(new[] { 1, 60, 65, 62 }) == null, "NG invalid network arguments rejected without throwing");
+        var authored = NGWordList.Parse("醤油|しょうゆ")[0].WithAuthor(7);
+        var restored = NGWordEntry.Decode(authored.Encode(123));
+        check(restored?.AuthorId == 7 && restored.Display == authored.Display && restored.Words.SequenceEqual(authored.Words), "NG author and readings round trip with the assignment");
+        check(NGWordEntry.Decode(NGWordList.Parse("とりにく")[0].Encode(124))?.AuthorId == null, "Old list assignments retain the no-author format");
+        foreach (int badAuthor in new[] { -1, 256 })
+            check(NGWordEntry.Decode(new[] { 1, -1, badAuthor, 65, 66 }) == null, "Invalid author ID rejected");
+        check(NGWordEntry.Decode(new[] { 1, -1, 7 }) == null, "Missing authored word rejected");
     }
 }
