@@ -11,12 +11,12 @@ using Color = UnityEngine.Color;
 
 namespace TanukiBCL.Roles;
 
-// One solid collider per word; the rendered stone letters use evenly spaced cells.
+// The visible letters and solid segments follow the same validated stroke.
 public sealed class VoiceStoneVisual : IDisposable
 {
     public static readonly Image Icon = VoiceRoleIcons.VoiceStone;
     private readonly GameObject root;
-    private readonly BoxCollider2D collider;
+    private readonly List<BoxCollider2D> colliders = new();
     private readonly double expires;
     private readonly List<Material> materials = new();
     private Collider2D? localCollider;
@@ -25,41 +25,64 @@ public sealed class VoiceStoneVisual : IDisposable
     private bool disposed;
     public bool Expired => disposed;
 
-    public VoiceStoneVisual(string word, float x, float y, float characterWidth, float seconds, bool vertical)
+    public VoiceStoneVisual(string word, VoiceStonePoint[] path, float characterWidth, float seconds)
     {
         var template = PlayerControl.LocalPlayer?.cosmetics?.nameText;
         if (template == null || template.font == null) throw new InvalidOperationException("Stone text template unavailable.");
+        var centers = VoiceStonePath.LetterCenters(path, VoiceStoneRules.Count(word));
+        if (centers.Length == 0)
+            throw new ArgumentException("Stone path is too short.", nameof(path));
+        var origin = path[0];
         root = new GameObject("TanukiVoiceStone");
         root.layer = LayerMask.NameToLayer("Ship");
-        root.transform.position = new Vector3(x, y, y / 1000f - .01f);
+        root.transform.position = new Vector3(origin.X, origin.Y, origin.Y / 1000f - .01f);
         expires = Time.unscaledTimeAsDouble + seconds;
-        collider = root.AddComponent<BoxCollider2D>();
-        collider.enabled = false;
-        collider.isTrigger = false;
-        var size = VoiceStoneRules.Size(word, characterWidth, vertical);
-        collider.size = new Vector2(size.width, size.height);
-        collider.offset = new Vector2(0, VoiceStoneRules.CenterY);
         try
         {
-            BuildLetters(template, word, characterWidth, vertical);
-            collider.enabled = true;
+            BuildSegments(path, origin);
+            BuildLetters(template, word, characterWidth, path, origin, centers);
+            foreach (var collider in colliders) collider.enabled = true;
             BindLocalCollider();
-            VoiceStoneImpactSound.Play(root, new Vector2(x, y));
+            VoiceStoneImpactSound.Play(root, new Vector2(origin.X, origin.Y));
         }
         catch { Dispose(); throw; }
     }
-    private void BuildLetters(TextMeshPro template, string word, float characterSize, bool vertical)
+    private void BuildSegments(VoiceStonePoint[] path, VoiceStonePoint origin)
+    {
+        for (int i = 1; i < path.Length; i++)
+        {
+            var a = path[i - 1]; var b = path[i];
+            float dx = b.X - a.X, dy = b.Y - a.Y;
+            float length = MathF.Sqrt(dx * dx + dy * dy);
+            if (length < .001f) continue;
+            var segment = new GameObject("StoneSegment");
+            segment.layer = root.layer;
+            segment.transform.SetParent(root.transform, false);
+            segment.transform.localPosition = new Vector3((a.X + b.X) / 2f - origin.X, (a.Y + b.Y) / 2f - origin.Y, 0);
+            segment.transform.localRotation = Quaternion.Euler(0, 0, MathF.Atan2(dy, dx) * Mathf.Rad2Deg);
+            var collider = segment.AddComponent<BoxCollider2D>();
+            collider.enabled = false;
+            collider.isTrigger = false;
+            // Overlap adjacent segment ends slightly so a bend has no seams.
+            collider.size = new Vector2(length + .05f, VoiceStoneRules.Thickness);
+            colliders.Add(collider);
+        }
+    }
+    private void BuildLetters(TextMeshPro template, string word, float characterSize, VoiceStonePoint[] path, VoiceStonePoint origin, VoiceStonePoint[] centers)
     {
         var elements = StringInfo.GetTextElementEnumerator(word);
         int index = 0, count = VoiceStoneRules.Count(word);
-        float glyphWidth = (vertical ? Math.Min(characterSize, VoiceStoneRules.Thickness) : characterSize) * .9f;
-        float glyphHeight = vertical ? Math.Min(.65f, characterSize * .9f) : .65f;
+        float glyphWidth = Math.Min(characterSize, VoiceStonePath.Length(path) / count) * .9f;
+        // A vertical or curved stroke needs the same cell budget on both axes.
+        float glyphHeight = Math.Min(.65f, glyphWidth);
         while (elements.MoveNext())
         {
             string letter = elements.GetTextElement();
-            var center = VoiceStoneRules.LetterCenter(index++, count, characterSize, vertical);
-            Letter(template, letter, glyphWidth, glyphHeight, new Vector3(center.x + .045f, center.y - .045f, .02f), new Color(.22f, .25f, .29f));
-            Letter(template, letter, glyphWidth, glyphHeight, new Vector3(center.x, center.y, -.01f), new Color(.69f, .73f, .77f));
+            var center = centers[index++];
+            float x = center.X - origin.X, y = center.Y - origin.Y;
+            float z = y / 1000f;
+            Letter(template, letter, glyphWidth, glyphHeight, new Vector3(x + .045f, y - .045f, z + .02f), new Color(.22f, .25f, .29f));
+            Letter(template, letter, glyphWidth, glyphHeight, new Vector3(x, y, z - .01f), new Color(.69f, .73f, .77f));
         }
     }
     private void Letter(TextMeshPro template, string value, float width, float height, Vector3 position, Color color)
@@ -101,21 +124,27 @@ public sealed class VoiceStoneVisual : IDisposable
         collisionIgnored = null;
         // Everyone overlapping a newly created word can leave it once. On each
         // client only the locally controlled body needs this collision exception.
-        var bounds = collider.bounds;
-        bounds.Expand(.2f);
-        exitGrace = bounds.Intersects(localCollider.bounds);
+        exitGrace = OverlapsLocal(.2f);
         UpdateCollision();
+    }
+    private bool OverlapsLocal(float padding)
+    {
+        if (localCollider == null) return false;
+        foreach (var collider in colliders)
+        {
+            var relation = collider.Distance(localCollider);
+            if (relation.isOverlapped || relation.distance <= padding * .5f) return true;
+        }
+        return false;
     }
     private void UpdateCollision()
     {
         var local = PlayerControl.LocalPlayer;
         if (local == null || localCollider == null) return;
-        var bounds = collider.bounds;
-        bounds.Expand(.15f);
-        if (exitGrace && !bounds.Intersects(localCollider.bounds)) exitGrace = false;
+        if (exitGrace && !OverlapsLocal(.15f)) exitGrace = false;
         bool ignore = exitGrace || local.Data?.IsDead == true;
         if (collisionIgnored == ignore) return;
-        Physics2D.IgnoreCollision(collider, localCollider, ignore);
+        foreach (var collider in colliders) Physics2D.IgnoreCollision(collider, localCollider, ignore);
         collisionIgnored = ignore;
     }
     public void Update()
@@ -128,7 +157,7 @@ public sealed class VoiceStoneVisual : IDisposable
     {
         if (disposed) return;
         disposed = true;
-        collider.enabled = false;
+        foreach (var collider in colliders) collider.enabled = false;
         UnityEngine.Object.Destroy(root);
         foreach (var material in materials) UnityEngine.Object.Destroy(material);
         materials.Clear();

@@ -60,3 +60,90 @@ Check(neural.Accept(1, 102, "インポスター", 8, out _), "Shared-model resul
 Check(neural.Arm(2, 111, 3, 1700000011000) && !neural.LocalNeural && neural.Expires == 114, "Next recording can use the lightweight fallback");
 neural.Cancel(); Check(!neural.LocalNeural && !neural.Accept(2,112,"猫",8,out _), "Cancellation blocks stale local-model results");
 Check(neural.Arm(3, 120, 5, 1700000020000, true) && neural.Accept(3,130,"猫",8,out _), "Shared-model result may arrive after the maximum recording duration");
+
+bool Near(float actual, float expected) => Math.Abs(actual - expected) < .0001f;
+void Point(VoiceStonePoint point, float x, float y, string name) => Check(Near(point.X, x) && Near(point.Y, y), name);
+Check(Near(VoiceStonePath.MaximumLength(12, .8f), 9.6f), "Stroke budget follows configured character count and width");
+foreach (var bad in new[] { 0, 13 }) Check(VoiceStonePath.MaximumLength(bad, .5f) == 0, "Reject unsupported character count");
+foreach (var bad in new[] { .19f, .81f, float.NaN, float.PositiveInfinity })
+    Check(VoiceStonePath.MaximumLength(2, bad) == 0, "Reject unsupported cell width");
+float[] bent = { 0, 0, 1, 0, 1, 1 };
+Check(VoiceStonePath.TryValidate(bent, 0, 0, 4, .5f, out var curve) && Near(VoiceStonePath.Length(curve), 2), "Valid right-angle stroke");
+var centers = VoiceStonePath.LetterCenters(curve, 4);
+Point(centers[0], .25f, 0, "First cell uses arc-length midpoint");
+Point(centers[1], .75f, 0, "Second cell follows horizontal edge");
+Point(centers[2], 1, .25f, "Third cell turns the corner");
+Point(centers[3], 1, .75f, "Fourth cell follows vertical edge");
+Check(VoiceStonePath.Flatten(curve).SequenceEqual(bent), "Flattened RPC and preview share coordinates");
+Check(VoiceStonePath.TryValidate(new float[] { 0, 0, .5f, 0, 1, 0, 1, .5f, 1, 1 }, 0, 0, 4, .5f, out var dense), "Dense equivalent stroke");
+var denseCenters = VoiceStonePath.LetterCenters(dense, 4);
+Check(centers.Zip(denseCenters).All(pair => Near(pair.First.X, pair.Second.X) && Near(pair.First.Y, pair.Second.Y)), "Mouse event frequency does not change letter placement");
+Check(VoiceStonePath.TryValidate(new float[] { 0, 0, 0, 0, .5f, 0, .5f, 0, 1, 0 }, 0, 0, 2, .5f, out var deduplicated) && deduplicated.Length == 3, "Repeated mouse positions are removed");
+Check(VoiceStonePath.TryValidate(new float[] { 0, 0, 1, 0, 1, 1, 0, 1 }, 0, 0, 6, .5f, out var uShape), "U-shaped path remains a polyline");
+var uCenters = VoiceStonePath.LetterCenters(uShape, 6);
+Point(uCenters[2], 1, .25f, "Curve samples the U edge instead of filling its bounding box");
+Point(uCenters[5], .25f, 1, "Letter order follows the drawn direction");
+Check(VoiceStonePath.TryValidate(new float[] { 0, 0, .2f, 0 }, 0, 0, 1, .2f, out var single), "One-character minimum stroke");
+Point(VoiceStonePath.LetterCenters(single, 1)[0], .1f, 0, "One-character position is the stroke midpoint");
+Check(VoiceStonePath.TryValidate(new float[] { 12, 0, 12.2f, 0 }, 12, 0, 1, .2f, out var roundedMinimum) &&
+    VoiceStonePath.Length(roundedMinimum) < VoiceStonePath.MinimumLength && VoiceStonePath.LetterCenters(roundedMinimum, 1).Length == 1,
+    "Float-rounded minimum stroke has the same accepted letter layout used by the actual stone visual");
+Check(VoiceStonePath.TryValidate(new float[] { 2, 0, 11.6f, 0 }, 0, 0, 12, .8f, out _), "Maximum-size stroke starts within owner range");
+Check(VoiceStonePath.TryValidate(new float[] { 9999, 0, 10000, 0 }, 9999, 0, 2, .5f, out _), "Finite coordinate boundary is supported");
+Check(!VoiceStonePath.TryValidate(new float[] { 9999, 0, 10000.1f, 0 }, 9999, 0, 4, .5f, out _), "Coordinates outside the world bound are rejected");
+Check(!VoiceStonePath.TryValidate(bent, 10001, 0, 4, .5f, out _), "Owner coordinates outside the world bound are rejected");
+foreach (var invalid in new float[]?[] { null, Array.Empty<float>(), new float[] { 0, 0 }, new float[] { 0, 0, 1, 0, 1 }, new float[66],
+    new float[] { 0, 0, 0, 0 }, new float[] { 0, 0, .19f, 0 }, new float[] { 0, 0, float.NaN, 0 },
+    new float[] { 0, 0, float.PositiveInfinity, 0 }, new float[] { float.MaxValue, 0, float.MaxValue, 1 } })
+    Check(!VoiceStonePath.TryValidate(invalid, 0, 0, 2, .5f, out var rejected) && rejected.Length == 0, "Reject malformed, empty, short or non-finite network path");
+Check(!VoiceStonePath.TryValidate(new float[] { 2.1f, 0, 2.3f, 0 }, 0, 0, 2, .5f, out _), "Stroke cannot start away from its owner");
+Check(!VoiceStonePath.TryValidate(new float[] { 0, 0, 1, 0, 0, 0 }, 0, 0, 2, .5f, out _), "Backtracking consumes arc length rather than endpoint distance");
+Check(VoiceStonePath.TryValidate(new float[] { 0, 0, .21f, 0 }, 0, 0, 1, .2f, out _) &&
+    !VoiceStonePath.TryValidate(new float[] { 0, 0, .23f, 0 }, 0, 0, 1, .2f, out _), "RPC rounding tolerance stays bounded");
+Check(VoiceStonePath.LetterCenters(Array.Empty<VoiceStonePoint>(), 4).Length == 0 &&
+    VoiceStonePath.LetterCenters(curve, 13).Length == 0, "Invalid layouts cannot allocate arbitrary character counts");
+var drawing = new List<VoiceStonePoint>();
+Check(VoiceStonePath.TryAppend(drawing, new(0, 0), 2) && VoiceStonePath.TryAppend(drawing, new(1, 0), 2) &&
+    VoiceStonePath.TryAppend(drawing, new(1, 10), 2), "Preview can append and clip at the configured stroke budget");
+Point(drawing[^1], 1, 1, "Clipped endpoint stays on the final drawn segment");
+Check(Near(VoiceStonePath.Length(drawing), 2) && !VoiceStonePath.TryAppend(drawing, new(2, 2), 2), "Completed preview cannot exceed its budget");
+Check(VoiceStonePath.TryValidate(VoiceStonePath.Flatten(drawing), 0, 0, 4, .5f, out _), "The displayed clipped path passes received-path validation");
+var straight = new List<VoiceStonePoint>();
+for (int i = 0; i <= 100; i++) VoiceStonePath.TryAppend(straight, new(i / 50f, 0), 2);
+Check(straight.Count == 2 && Near(VoiceStonePath.Length(straight), 2), "Dense straight motion does not exhaust point capacity");
+var capped = Enumerable.Range(0, VoiceStonePath.MaximumPoints).Select(i => new VoiceStonePoint(i * .01f, i % 2 * .01f)).ToList();
+var oldLast = capped[^1];
+Check(!VoiceStonePath.TryAppend(capped, new(1, 1), 9.6f) && capped.Count == 32 && capped[^1].X == oldLast.X && capped[^1].Y == oldLast.Y, "Point cap leaves the preview unchanged");
+Check(!VoiceStonePath.TryAppend(straight, new(float.NaN, 0), 2) && !VoiceStonePath.TryAppend(straight, new(10001, 0), 2), "Invalid preview points are ignored");
+
+var placement = new VoiceStonePlacement();
+Check(!placement.Begin(0, "猫", 100, 8) && !placement.Begin(1, "猫 犬", 100, 8) && !placement.Begin(1, "猫", double.NaN, 8), "Invalid candidate does not consume sequence");
+Check(placement.Begin(1, "ＴＡＳＫ", 100, 8) && placement.Word == "TASK" && placement.Pending && placement.Expires == 115, "Recognised candidate begins its independent drawing deadline");
+Check(!placement.Begin(1, "犬", 101, 8) && !placement.Begin(2, "犬", 101, 8) && placement.Word == "TASK", "Candidate cannot change while drawing");
+Check(!placement.TryPlace(1, "TASK", 101, new float[] { 0, 0, .1f, 0 }, 0, 0, .5f, out _) && placement.Pending && placement.Word == "TASK", "Short drawing keeps the candidate available for another attempt");
+Check(!placement.TryPlace(2, "TASK", 102, bent, 0, 0, .5f, out _) &&
+    !placement.TryPlace(1, "猫", 102, bent, 0, 0, .5f, out _), "Placement requires the recorded sequence and exact accepted word");
+Check(placement.TryPlace(1, "TASK", 114.9, bent, 0, 0, .5f, out var placed) && placed.Length == 3 && !placement.Pending && placement.Word == "" && placement.Expires == 0, "Valid mouse release consumes the candidate once");
+Check(!placement.TryPlace(1, "TASK", 114.95, bent, 0, 0, .5f, out _) && !placement.Begin(1, "猫", 116, 8), "Placement RPC and candidate replay cannot create another stone");
+Check(placement.Begin(2, "猫", 120, 8) && !placement.TryPlace(2, "猫", 135, new float[] { 0, 0, .5f, 0 }, 0, 0, .5f, out _), "Drawing deadline has a strict upper bound");
+placement.Cancel();
+Check(!placement.Pending && placement.Sequence == 2 && placement.Word == "" &&
+    !placement.TryPlace(2, "猫", 121, new float[] { 0, 0, .5f, 0 }, 0, 0, .5f, out _) && !placement.Begin(2, "猫", 136, 8), "Meeting/death/role cancellation clears the candidate but retains replay protection");
+var recognition = new VoiceStoneRequest();
+string candidate = "";
+Check(recognition.Arm(1, 200, 1) && recognition.Accept(1, 200.5, "猫", 8, out candidate), "Recognition is accepted only once before drawing");
+var afterRecognition = new VoiceStonePlacement();
+Check(afterRecognition.Begin(1, candidate, 200.5, 8) &&
+    afterRecognition.TryPlace(1, candidate, 210, new float[] { 0, 0, .5f, 0 }, 0, 0, .5f, out _), "Drawing can finish after the separate ASR recording deadline");
+var delivery = new VoiceStonePlacement();
+float[] deliveryPath = { 0, 0, .5f, 0 };
+Check(delivery.Begin(1, "猫", 100, 8) && !delivery.TryPlace(1, "猫", 115, deliveryPath, 0, 0, .5f, out _),
+    "Owner placement still has the strict fifteen-second drawing deadline");
+foreach (var invalid in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity, -.01, 1.01 })
+    Check(!delivery.TryPlace(1, "猫", 115.5, deliveryPath, 0, 0, .5f, out _, invalid) && delivery.Pending,
+        "Invalid or unbounded peer delivery grace is rejected without consuming the candidate");
+Check(delivery.TryPlace(1, "猫", 115.99, deliveryPath, 0, 0, .5f, out _, 1) && !delivery.Pending,
+    "Peer accepts an in-time owner placement within one second of delivery grace");
+Check(delivery.Begin(2, "猫", 120, 8) && !delivery.TryPlace(2, "猫", 136, deliveryPath, 0, 0, .5f, out _, 1),
+    "Peer delivery grace has a strict finite upper deadline");
+Console.WriteLine("PASS voice stone curved path: arc-length letter layout, bounded preview/RPC, fixed candidate, drawing deadline/retry/replay/cancellation");

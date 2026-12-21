@@ -4,6 +4,7 @@ using System.Linq;
 using Nebula.Game;
 using Nebula.Modules;
 using Nebula.Roles.Crewmate;
+using Nebula.Utilities;
 using Virial;
 using Virial.Assignable;
 using Virial.Attributes;
@@ -58,19 +59,27 @@ public sealed class VoiceStone : DefinedRoleTemplate, DefinedRole, IAssignableDo
         [OnlyMyPlayer]
         private void BlockWin(PlayerBlockWinEvent ev) => ev.SetBlockedIf(ev.GameEnd == NebulaGameEnd.CrewmateWin);
     }
-    private static readonly RemoteProcess<(Player player, int sequence, bool neural, bool vertical)> ArmRpc = new("TanukiVoiceStoneArmV4",
-        (m, _) => m.player.Role.GetAbility<Ability>()?.Begin(m.sequence, m.neural, m.vertical));
-    private static readonly RemoteProcess<(Player player, int sequence, string word, float x, float y)> PlaceRpc = new("TanukiVoiceStonePlaceV1",
-        (m, _) => m.player.Role.GetAbility<Ability>()?.Place(m.sequence, m.word, m.x, m.y));
+    private static readonly RemoteProcess<(Player player, int sequence, bool neural)> ArmRpc = new("TanukiVoiceStoneArmV5",
+        (m, _) => m.player.Role.GetAbility<Ability>()?.Begin(m.sequence, m.neural));
+    private static readonly RemoteProcess<(Player player, int sequence, string word)> WordReadyRpc = new("TanukiVoiceStoneWordReadyV1",
+        (m, _) => m.player.Role.GetAbility<Ability>()?.WordReady(m.sequence, m.word));
+    private static readonly RemoteProcess<(Player player, int sequence, string word, float[] path)> PlaceRpc = new("TanukiVoiceStonePlacePathV1",
+        (m, _) => m.player.Role.GetAbility<Ability>()?.Place(m.sequence, m.word, m.path));
+    private static readonly RemoteProcess<(Player player, int sequence)> CancelRpc = new("TanukiVoiceStoneCancelPathV1",
+        (m, _) => m.player.Role.GetAbility<Ability>()?.CancelPlacement(m.sequence));
     public sealed class Ability : AbstractPlayerAbility, IPlayerAbility
     {
         private static int nextSequence;
         private readonly VoiceStoneRequest request = new();
+        private readonly VoiceStonePlacement placement = new();
         private readonly List<VoiceStoneVisual> stones = new();
+        private readonly List<VoiceStonePoint> drawing = new();
         private ModAbilityButton? button;
         private IVisualTimer? normalCooldown, retryCooldown;
+        private VoiceStonePlacementPreview? preview;
         private double nextUse;
-        private bool verticalPlacement;
+        private bool dragging, movementLocked;
+        private string movementTag = "";
         private double Now => UnityEngine.Time.unscaledTimeAsDouble;
         private bool Alive => !MyPlayer.IsDead && !MyPlayer.IsDisconnected;
         private bool Listening => request.Waiting && Now < request.RecordUntil;
@@ -79,7 +88,6 @@ public sealed class VoiceStone : DefinedRoleTemplate, DefinedRole, IAssignableDo
             !HeroSpeechHost.IsPresent(MeetingHud.Instance) && !HeroSpeechHost.IsPresent(IntroCutscene.Instance) &&
             !HeroSpeechHost.IsPresent(ExileController.Instance);
         private bool Eligible => Available && MyPlayer.CanMove;
-        private bool CanChangeOrientation => Eligible && !request.Waiting;
         public bool SpeechEligible => Available;
         public object SpeechJob => new { playerId = MyPlayer.PlayerId, kind = "stone", request = request.Waiting ? request.Sequence : 0,
             expires = request.Waiting ? request.SpeechExpiresUtc : 0,
@@ -90,27 +98,20 @@ public sealed class VoiceStone : DefinedRoleTemplate, DefinedRole, IAssignableDo
             if (!AmOwner) return;
             button = NebulaAPI.Modules.AbilityButton(this, player, VirtualKeyInput.FixedAbility, Cooldown,
                 "tanukiVoiceStone.arm", VoiceStoneVisual.Icon,
-                _ => Eligible && !request.Waiting && Now >= nextUse && HeroSpeechHost.ReadyFor(player.PlayerId),
+                _ => Eligible && !request.Waiting && !placement.Pending && Now >= nextUse && HeroSpeechHost.ReadyFor(player.PlayerId),
                 _ => Alive);
-            button.EffectTimer = new HeroTransformTimer(() => Math.Max(0, request.RecordUntil - Now), () => (float)Wait, () => Listening);
+            button.EffectTimer = new HeroTransformTimer(
+                () => Math.Max(0, (placement.Pending ? placement.Expires : request.RecordUntil) - Now),
+                () => placement.Pending ? (float)VoiceStonePlacement.Duration : (float)Wait, () => Listening || placement.Pending);
             normalCooldown = button.CoolDownTimer;
             retryCooldown = NebulaAPI.Modules.Timer(this, .5f);
-            button.OnClick = _ => ArmRpc.Invoke((MyPlayer, ++nextSequence, HeroSpeechHost.NeuralFor(MyPlayer.PlayerId), verticalPlacement));
+            button.OnClick = _ => ArmRpc.Invoke((MyPlayer, ++nextSequence, HeroSpeechHost.NeuralFor(MyPlayer.PlayerId)));
             button.StartCoolDown();
-
-            var orientation = NebulaAPI.Modules.AbilityButton(this, player, VirtualKeyInput.SecondaryAbility, 0f,
-                "tanukiVoiceStone.horizontal", VoiceStoneVisual.Icon, _ => CanChangeOrientation, _ => Available);
-            orientation.OnClick = control =>
-            {
-                if (!CanChangeOrientation) return;
-                verticalPlacement = !verticalPlacement;
-                control.SetLabel(verticalPlacement ? "tanukiVoiceStone.vertical" : "tanukiVoiceStone.horizontal");
-            };
         }
-        internal void Begin(int sequence, bool neural, bool vertical)
+        internal void Begin(int sequence, bool neural)
         {
-            if (!Eligible || Now + .75 < nextUse ||
-                !request.Arm(sequence, Now, Wait, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), neural, vertical)) return;
+            if (!Eligible || placement.Pending || Now + .75 < nextUse ||
+                !request.Arm(sequence, Now, Wait, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), neural)) return;
             nextUse = Now + (float)Cooldown;
             Log("Listening request=" + sequence);
             if (AmOwner && button != null) { button.CoolDownTimer = normalCooldown; button.StartEffect(); button.StartCoolDown(); }
@@ -123,29 +124,132 @@ public sealed class VoiceStone : DefinedRoleTemplate, DefinedRole, IAssignableDo
                 "; validWord=" + validWord + "; maximum=" + (int)Maximum + "; characters=" + VoiceStoneRules.Count(word));
             if (!Eligible || !request.Waiting || sequence != request.Sequence || Now >= request.Expires ||
                 !validWord) return;
-            var position = MyPlayer.TruePosition;
-            PlaceRpc.Invoke((MyPlayer, sequence, accepted, position.x, position.y));
+            WordReadyRpc.Invoke((MyPlayer, sequence, accepted));
         }
         private void Log(string message) => NebulaAPI.Logging.NebulaLogger("TanukiVoiceStone").Message(
             "Player=" + MyPlayer.PlayerId + "; " + message);
         // RPC callbacks belong to the containing role's generated closure,
         // so their entry points must also be accessible at runtime. NoS's
         // hidden-member compiler otherwise accepts calls the CLR rejects.
-        internal void Place(int sequence, string word, float x, float y)
+        internal void WordReady(int sequence, string word)
         {
-            if (!Available || !float.IsFinite(x) || !float.IsFinite(y)) return;
-            var position = MyPlayer.TruePosition;
-            if (Math.Abs(position.x - x) > 2f || Math.Abs(position.y - y) > 2f ||
+            if (!Available || placement.Pending ||
                 !request.Accept(sequence, Now, word, Maximum, out string accepted, 1)) return;
-            while (stones.Count >= (int)Limit) { stones[0].Dispose(); stones.RemoveAt(0); }
-            CreateStone(accepted, x, y, request.Vertical);
-            Log("Placed request=" + sequence);
-            StopListening();
+            if (!placement.Begin(sequence, accepted, Now, Maximum)) return;
+            Log("Drawing ready request=" + sequence);
+            if (AmOwner) { button?.InterruptEffect(); button?.StartEffect(); }
         }
-        private void CreateStone(string word, float x, float y, bool vertical)
+        internal void Place(int sequence, string word, float[] path)
         {
-            try { stones.Add(new VoiceStoneVisual(word, x, y, CharacterWidth, Lifetime, vertical)); }
+            if (!Available) return;
+            var position = MyPlayer.TruePosition;
+            if (!placement.TryPlace(sequence, word, Now, path, position.x, position.y, CharacterWidth, out var points, AmOwner ? 0 : 1)) return;
+            while (stones.Count >= (int)Limit) { stones[0].Dispose(); stones.RemoveAt(0); }
+            CreateStone(word, points);
+            Log("Placed request=" + sequence);
+            StopListening(); EndDrawing();
+        }
+        private void CreateStone(string word, VoiceStonePoint[] path)
+        {
+            try { stones.Add(new VoiceStoneVisual(word, path, CharacterWidth, Lifetime)); }
             catch (Exception ex) { NebulaAPI.Logging.NebulaLogger("TanukiVoiceStone").Error(ex.ToString()); }
+        }
+        internal void CancelPlacement(int sequence)
+        {
+            if (!placement.Pending || sequence != placement.Sequence) return;
+            placement.Cancel(); EndDrawing(); Retry();
+        }
+        private void Retry()
+        {
+            nextUse = Now + .5;
+            if (AmOwner && button != null) { button.InterruptEffect(); button.CoolDownTimer = retryCooldown; button.StartCoolDown(); }
+        }
+        private void InputUpdate(GameHudUpdateEvent ev)
+        {
+            if (!AmOwner || !placement.Pending) return;
+            if (!Available || Now >= placement.Expires) { CancelRpc.Invoke((MyPlayer, placement.Sequence)); return; }
+            if (UnityEngine.Input.GetMouseButtonDown(1) || UnityEngine.Input.GetKeyDown(UnityEngine.KeyCode.Escape))
+            { CancelRpc.Invoke((MyPlayer, placement.Sequence)); return; }
+            bool blocked = NebulaInput.SomeUiIsActive || AmongUsUtil.MapIsOpen || !UnityEngine.Application.isFocused;
+            if (blocked && dragging) { CancelRpc.Invoke((MyPlayer, placement.Sequence)); return; }
+            if (blocked) return;
+            if (dragging && !Eligible) { CancelRpc.Invoke((MyPlayer, placement.Sequence)); return; }
+            if (!dragging) { TryStartDrawing(); return; }
+            if (UnityEngine.Input.GetMouseButton(0)) AppendMouse();
+            else FinishDrawing();
+        }
+        private void TryStartDrawing()
+        {
+            if (!UnityEngine.Input.GetMouseButtonDown(0) || !Eligible) return;
+            var over = PassiveButtonManager.Instance?.currentOver;
+            // WideCamera's full-screen background ClickGuard forwards world clicks.
+            if (over != null && over.gameObject.name != "ClickGuard") return;
+            if (!MousePoint(out var point)) return;
+            var position = MyPlayer.TruePosition;
+            if (Math.Pow(point.X - position.x, 2) + Math.Pow(point.Y - position.y, 2) > 4) return;
+            try { StartDrawing(point); }
+            catch (Exception ex)
+            {
+                CancelRpc.Invoke((MyPlayer, placement.Sequence));
+                NebulaAPI.Logging.NebulaLogger("TanukiVoiceStone").Error(ex.ToString());
+            }
+        }
+        private void StartDrawing(VoiceStonePoint point)
+        {
+            drawing.Clear();
+            if (!VoiceStonePath.TryAppend(drawing, point, VoiceStonePath.MaximumLength(VoiceStoneRules.Count(placement.Word), CharacterWidth))) return;
+            preview ??= new VoiceStonePlacementPreview(placement.Word, CharacterWidth);
+            preview.SetPath(drawing);
+            movementTag = "tanuki.voiceStone.draw." + MyPlayer.PlayerId + "." + placement.Sequence;
+            Nebula.Player.PlayerModInfo.RpcAttrModulator.LocalInvoke((MyPlayer.PlayerId,
+                new Nebula.Player.SpeedModulator(0f, Vector2.One, true, (float)Math.Max(.1, placement.Expires - Now), false,
+                    -1000000, movementTag, false), false));
+            movementLocked = true; dragging = true;
+        }
+        private static bool MousePoint(out VoiceStonePoint point)
+        {
+            point = default;
+            var camera = UnityEngine.Camera.main;
+            var wide = NebulaGameManager.Instance?.WideCamera;
+            if (camera == null || wide == null) return false;
+            var screen = camera.ScreenToWorldPoint(UnityEngine.Input.mousePosition);
+            var world = wide.ConvertToWorldPos(new Vector2(screen.x, screen.y));
+            point = new VoiceStonePoint(world.x, world.y);
+            return float.IsFinite(point.X) && float.IsFinite(point.Y);
+        }
+        private void AppendMouse(bool finishing = false)
+        {
+            if (!MousePoint(out var point)) return;
+            if (!finishing && drawing.Count > 0)
+            {
+                var last = drawing[drawing.Count - 1];
+                if (Math.Pow(point.X - last.X, 2) + Math.Pow(point.Y - last.Y, 2) < .05 * .05) return;
+            }
+            if (VoiceStonePath.TryAppend(drawing, point,
+                VoiceStonePath.MaximumLength(VoiceStoneRules.Count(placement.Word), CharacterWidth))) preview?.SetPath(drawing);
+        }
+        private void FinishDrawing()
+        {
+            AppendMouse(true);
+            var path = VoiceStonePath.Flatten(drawing);
+            var position = MyPlayer.TruePosition;
+            ReleaseMovement(); dragging = false; drawing.Clear(); preview?.SetPath(drawing);
+            if (!VoiceStonePath.TryValidate(path, position.x, position.y, VoiceStoneRules.Count(placement.Word), CharacterWidth, out _)) return;
+            PlaceRpc.Invoke((MyPlayer, placement.Sequence, placement.Word, path));
+        }
+        private void ReleaseMovement()
+        {
+            if (!movementLocked) return;
+            movementLocked = false;
+            string tag = movementTag;
+            movementTag = "";
+            if (NebulaGameManager.Instance != null)
+                Nebula.Player.PlayerModInfo.RpcRemoveAttrByTag.LocalInvoke((MyPlayer.PlayerId, tag));
+        }
+        private void EndDrawing()
+        {
+            ReleaseMovement(); dragging = false; drawing.Clear();
+            preview?.Dispose(); preview = null;
         }
         private void Update(GameUpdateEvent ev)
         {
@@ -156,19 +260,17 @@ public sealed class VoiceStone : DefinedRoleTemplate, DefinedRole, IAssignableDo
                 bool failed = request.Waiting && Available;
                 Log("Listening ended without a result");
                 StopListening();
-                if (failed)
-                {
-                    nextUse = Now + .5;
-                    if (AmOwner && button != null) { button.CoolDownTimer = retryCooldown; button.StartCoolDown(); }
-                }
+                if (failed) Retry();
             }
+            if (placement.Pending && (!Available || Now >= placement.Expires + (AmOwner ? 0 : 1)))
+            { placement.Cancel(); EndDrawing(); if (Available) Retry(); }
             foreach (var stone in stones) stone.Update();
             stones.RemoveAll(stone => stone.Expired);
             if (MyPlayer.IsDisconnected) Clear();
-            if (AmOwner) button?.SetLabel(Listening ? (request.LocalNeural ? "tanukiVoiceStone.localRecording" : "tanukiVoiceStone.listening") : request.Waiting ? "tanukiVoiceStone.processing" : "tanukiVoiceStone.arm");
+            if (AmOwner) button?.SetLabel(placement.Pending ? "tanukiVoiceStone.draw" : Listening ? (request.LocalNeural ? "tanukiVoiceStone.localRecording" : "tanukiVoiceStone.listening") : request.Waiting ? "tanukiVoiceStone.processing" : "tanukiVoiceStone.arm");
         }
         private void StopListening() { request.Cancel(); if (AmOwner) button?.InterruptEffect(); }
-        private void Clear() { StopListening(); foreach (var stone in stones) stone.Dispose(); stones.Clear(); }
+        private void Clear() { StopListening(); placement.Cancel(); EndDrawing(); foreach (var stone in stones) stone.Dispose(); stones.Clear(); }
         private void OnMeeting(MeetingStartEvent ev) => Clear();
         private void OnGameEnd(GameEndEvent ev) => Clear();
         void IGameOperator.OnReleased() => Clear();
