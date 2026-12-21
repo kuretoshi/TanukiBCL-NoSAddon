@@ -42,7 +42,7 @@ public sealed class LimitSpeech : DefinedAllocatableModifierTemplate, DefinedAll
         private SharedVoiceBridge? bridge;
         private double total;
         private double retryAt;
-        private bool expired, killPending, muted;
+        private bool expired, killPending, muted, publishedMuted;
         private GameObject? indicator;
         private SpriteRenderer? meterFill;
         private static Sprite? meterSprite;
@@ -62,7 +62,14 @@ public sealed class LimitSpeech : DefinedAllocatableModifierTemplate, DefinedAll
             try { bridge = new SharedVoiceBridge(MyPlayer.PlayerId); }
             catch (Exception ex) { System.Console.WriteLine("[TanukiBCL] LimitSpeech bridge: " + ex.Message); }
         }
-        public void SetMuted(bool value) { muted = value; LimitSpeechBroadcast.Set(MyPlayer.PlayerId, value); }
+        public void SetMuted(bool value) { muted = value; ApplyMuted(); }
+        private void ApplyMuted()
+        {
+            bool value = muted && !NGWordSubmission.VoiceModifiersPaused;
+            if (publishedMuted == value) return;
+            publishedMuted = value;
+            LimitSpeechBroadcast.Set(MyPlayer.PlayerId, value);
+        }
         [OnlyMyPlayer]
         private void TaskCompleted(PlayerTaskCompleteLocalEvent ev)
         {
@@ -84,10 +91,11 @@ public sealed class LimitSpeech : DefinedAllocatableModifierTemplate, DefinedAll
         private void Update(GameUpdateEvent ev)
         {
             if (MyPlayer.IsDisconnected) { LimitSpeechBroadcast.Set(MyPlayer.PlayerId, false); return; }
+            ApplyMuted();
             LimitSpeechBroadcast.Publish();
             if (!AmOwner) return;
             Initialize();
-            bool eligible = !MyPlayer.IsDead && AmongUsClient.Instance != null && AmongUsClient.Instance.GameState == InnerNet.InnerNetClient.GameStates.Started && IntroCutscene.Instance == null && ExileController.Instance == null;
+            bool eligible = !MyPlayer.IsDead && !NGWordSubmission.VoiceModifiersPaused && AmongUsClient.Instance != null && AmongUsClient.Instance.GameState == InnerNet.InnerNetClient.GameStates.Started && IntroCutscene.Instance == null && ExileController.Instance == null;
             bool consuming = eligible && (MeetingHud.Instance == null || ConsumeInMeeting);
             if (!consuming) budget.Pause();
             try {
@@ -108,7 +116,7 @@ public sealed class LimitSpeech : DefinedAllocatableModifierTemplate, DefinedAll
         }
         private void ShowCountdown()
         {
-            if (MyPlayer.IsDead) { DestroyIndicator(); return; }
+            if (MyPlayer.IsDead || NGWordSubmission.VoiceModifiersPaused) { DestroyIndicator(); return; }
             bool meeting = MeetingHud.Instance != null;
             if (meeting && !ConsumeInMeeting) { DestroyIndicator(); return; }
             if (text == null || textInMeeting != meeting)

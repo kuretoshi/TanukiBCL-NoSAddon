@@ -1,0 +1,26 @@
+{
+  "version": "0.1.0-β30",
+  "build": 69,
+  "date": "2026-12-21",
+  "asset": "TanukiBCL-NoSAddon.zip",
+  "bytes": 12299825,
+  "sha256": "ef211f4cef370d89cf08f1cd156255ecece3558ddf0e33d913ac7ffc1a60492d",
+  "zipEntries": 259,
+  "scripts": 129,
+  "validation": {
+    "windowsCompile": "129 scripts; 0 errors, 0 warnings",
+    "androidCompile": "129 scripts; 0 errors; missing-network-reference control reproduced",
+    "gateTests": "passed, including voice camouflage, paused silence/speech clocks and loudness reset",
+    "ngWordSubmission": "passed, 2-24 players, 100 seeds",
+    "voiceStone": "passed, immediate placement and curved path",
+    "desktop": "3.2.74 normal/Lite typecheck, recording/lifecycle tests and installers passed",
+    "net": "3.2.74-net-beta.1 policy self tests and installer/update ZIP passed",
+    "mobile": "3.74 app typecheck, production web, lifecycle and recording tests, signed APK/AAB passed"
+  },
+  "limitations": [
+    "New result display, NG setup suppression and multiplayer role behavior are not verified in a live game.",
+    "Actual microphone listening and Android device behavior are not verified.",
+    "Tauri unchanged; iOS native audio does not support recorded-role playback."
+  ],
+  "workspace": "D:\\VSCode\\TanukiBCL-release-3.2.62\\addon"
+}

@@ -4,8 +4,10 @@ using Nebula.Modules;
 using Nebula.Utilities;
 using Virial;
 using Virial.Assignable;
+using Virial.Attributes;
 using Virial.Configuration;
 using Virial.Events.Game;
+using Virial.Events.Player;
 using Virial.Game;
 using UnityEngine;
 
@@ -73,6 +75,10 @@ public sealed class NGWord : DefinedAllocatableModifierTemplate, DefinedAllocata
     {
         if (data.player.TryGetModifier<Instance>(out var instance)) instance.Die(data.request);
     });
+    private sealed record WordExtraDeadInfo(string Word) : Player.ExtraDeadInfo(AddonDeathStates.NGWord)
+    {
+        public override string ToStateText() => string.Format(NebulaAPI.Language.Translate("role.tanukiNGWord.deathWord"), Word);
+    }
     public sealed class Instance : RuntimeAssignableTemplate, RuntimeModifier
     {
         DefinedModifier RuntimeModifier.Modifier => MyRole;
@@ -85,6 +91,13 @@ public sealed class NGWord : DefinedAllocatableModifierTemplate, DefinedAllocata
         public Instance(Player player, int[] args) : base(player)
         { entry = NGWordEntry.Decode(args); request = args.Length > 0 ? args[0] : 0; }
         void RuntimeAssignable.OnActivated() { }
+        void RuntimeAssignable.DecorateNameConstantly(ref string name, bool canSeeAllInfo, bool inEndScene)
+        {
+            // NoS builds the result role history with inEndScene=true, including
+            // living players and former modifier instances. Never reveal it in play.
+            if (inEndScene && entry != null)
+                name += " [" + string.Format(NebulaAPI.Language.Translate("role.tanukiNGWord.resultWord"), entry.Display) + "]";
+        }
         public bool SpeechEligible => !NGWordSubmission.Waiting && entry != null && !used && !MyPlayer.IsDead && !MyPlayer.IsDisconnected &&
             AmongUsClient.Instance != null && AmongUsClient.Instance.GameState == InnerNet.InnerNetClient.GameStates.Started &&
             !HeroSpeechHost.IsPresent(IntroCutscene.Instance) && !HeroSpeechHost.IsPresent(ExileController.Instance) && (!HeroSpeechHost.IsPresent(MeetingHud.Instance) || Meetings);
@@ -105,6 +118,15 @@ public sealed class NGWord : DefinedAllocatableModifierTemplate, DefinedAllocata
             used = true;
             MyPlayer.Suicide(AddonDeathStates.NGWord, null, HeroSpeechHost.IsPresent(MeetingHud.Instance) ? KillParameter.MeetingKill : KillParameter.NormalKill);
         }
+        [OnlyMyPlayer, EventPriority(EventPriority.High)]
+        private void OnDeath(PlayerDieEvent ev)
+        {
+            // All clients already have this player's assigned word. Derive the
+            // detail from the confirmed death, including meeting deaths, rather
+            // than relying on the recognition RPC arriving before the kill RPC.
+            if (entry != null && MyPlayer.PlayerState == AddonDeathStates.NGWord)
+                MyPlayer.PlayerStateExtraInfo = new WordExtraDeadInfo(entry.Display);
+        }
         private void Update(GameUpdateEvent ev)
         {
             UpdateNameLabel();
@@ -113,10 +135,10 @@ public sealed class NGWord : DefinedAllocatableModifierTemplate, DefinedAllocata
             if (text != null && meeting != meetingText) DestroyText();
             if (text == null) CreateText(meeting);
             if (text == null) return;
-            text.gameObject.SetActive(!MyPlayer.IsDead && !MyPlayer.IsDisconnected);
-            string status = !SpeechEligible ? "paused" : HeroSpeechHost.ReadyFor(MyPlayer.PlayerId) ? "active" : "disconnected";
+            text.gameObject.SetActive(!MyPlayer.IsDisconnected);
+            string status = MyPlayer.IsDead ? "dead" : !SpeechEligible ? "paused" : HeroSpeechHost.ReadyFor(MyPlayer.PlayerId) ? "active" : "disconnected";
             string state = NebulaAPI.Language.Translate("role.tanukiNGWord." + status);
-            text.text = HideOwnWord ? "<size=65%>" + state + "</size>" :
+            text.text = HideOwnWord && !MyPlayer.IsDead ? "<size=65%>" + state + "</size>" :
                 NebulaAPI.Language.Translate("role.tanukiNGWord.hud") + "「" + (entry?.Display ?? "—") + "」\n<size=65%>" + state + "</size>";
         }
         private void UpdateNameLabel()

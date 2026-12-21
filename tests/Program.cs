@@ -12,6 +12,7 @@ if (args.Length == 1 && args[0] == "--ng-files-test") { NGWordTests.Run(Check); 
 if (args.Length == 1 && args[0] == "--hero-phrase-test") { HeroPhraseTests.Run(Check); HeroTransformTests.Run(Check); return; }
 
 static void Check(bool ok, string name) { if (!ok) throw new Exception(name); }
+VoiceCamouflageTests.Run(Check);
 VoiceJammingTests.Run(Check);
 CloneTests.Run(Check);
 ParrotTests.Run(Check);

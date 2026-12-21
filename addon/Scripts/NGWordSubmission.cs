@@ -27,6 +27,9 @@ public static class NGWordSubmission
     private static long retryAt, nextBegin;
     public static bool Waiting => started && !finished && ReferenceEquals(game, NebulaAPI.CurrentGame) &&
         AmongUsClient.Instance != null && AmongUsClient.Instance.GameState == InnerNet.InnerNetClient.GameStates.Started;
+    // Cover the whole round, including confirmed players waiting for others.
+    public static bool VoiceModifiersPaused => Waiting ||
+        (startGate && ReferenceEquals(game, NebulaAPI.CurrentGame)) || (preview && window != null);
     private static string T(string key) => NebulaAPI.Language.Translate("tanuki.ngInput." + key);
     private static byte[] Roster() => NebulaAPI.CurrentGame!.GetAllPlayers()
         .Where(p => !p.IsDisconnected && !p.IsDead).Select(p => p.PlayerId).ToArray();

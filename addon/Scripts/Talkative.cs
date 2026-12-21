@@ -81,7 +81,7 @@ public sealed class Talkative : DefinedAllocatableModifierTemplate, DefinedAlloc
             // activate before ownership is ready. Failed opens retry each second.
             if (!MyPlayer.IsDead && !MyPlayer.IsDisconnected) OpenBridge();
             bool inMeeting = MeetingHud.Instance != null;
-            bool eligible = !MyPlayer.IsDead && !MyPlayer.IsDisconnected && !killPending &&
+            bool eligible = !MyPlayer.IsDead && !MyPlayer.IsDisconnected && !killPending && !NGWordSubmission.VoiceModifiersPaused &&
                 AmongUsClient.Instance != null && AmongUsClient.Instance.GameState == InnerNet.InnerNetClient.GameStates.Started &&
                 IntroCutscene.Instance == null && ExileController.Instance == null && (!inMeeting || DuringMeeting);
             if (!eligible) countdown.Pause();
@@ -105,7 +105,7 @@ public sealed class Talkative : DefinedAllocatableModifierTemplate, DefinedAlloc
 
         private void ShowCountdown(bool inMeeting, bool eligible)
         {
-            if (MyPlayer.IsDead) { DestroyText(); return; }
+            if (MyPlayer.IsDead || NGWordSubmission.VoiceModifiersPaused) { DestroyText(); return; }
             if (text == null || textInMeeting != inMeeting)
             {
                 DestroyText();

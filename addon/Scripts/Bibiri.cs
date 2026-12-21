@@ -71,10 +71,10 @@ public sealed class Bibiri : DefinedAllocatableModifierTemplate, DefinedAllocata
         private void Update(GameUpdateEvent ev)
         {
             if (!MyPlayer.IsDead && !MyPlayer.IsDisconnected) OpenBridge();
-            bool eligible = !MyPlayer.IsDead && !killPending &&
+            bool eligible = !MyPlayer.IsDead && !MyPlayer.IsDisconnected && !killPending && !NGWordSubmission.VoiceModifiersPaused &&
                 AmongUsClient.Instance != null &&
                 AmongUsClient.Instance.GameState == InnerNet.InnerNetClient.GameStates.Started &&
-                (MeetingHud.Instance == null || DuringMeeting) && ExileController.Instance == null;
+                (MeetingHud.Instance == null || DuringMeeting) && IntroCutscene.Instance == null && ExileController.Instance == null;
             try
             {
                 if (bridge != null && bridge.Poll(eligible, Threshold, 0))
@@ -99,7 +99,7 @@ public sealed class Bibiri : DefinedAllocatableModifierTemplate, DefinedAllocata
 
         private void ShowVolume(bool eligible)
         {
-            if (MyPlayer.IsDead || MyPlayer.IsDisconnected) { DestroyIndicator(); return; }
+            if (MyPlayer.IsDead || MyPlayer.IsDisconnected || NGWordSubmission.VoiceModifiersPaused) { DestroyIndicator(); return; }
             bool meeting = MeetingHud.Instance != null;
             if (meeting && !DuringMeeting) { DestroyIndicator(); return; }
             if (text == null || indicatorInMeeting != meeting)
