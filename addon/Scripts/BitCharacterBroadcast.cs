@@ -9,9 +9,12 @@ public static class BitCharacterBroadcast
 {
     private static readonly Dictionary<byte, int> players = new();
     private static long lastWrite;
-    public static void Set(byte player, int stage)
+    public static void Set(byte player, int stage, bool voicePaused = false)
     {
         if (!BitCharacterProgress.IsValidStage(stage)) return;
+        // Publish the established normal-voice value without changing the real
+        // modifier stage or its visual. Resume publishes the original stage.
+        if (voicePaused) stage = BitCharacterProgress.FinalStage;
         bool changed = !players.TryGetValue(player, out int old) || old != stage;
         players[player] = stage;
         Publish(changed);

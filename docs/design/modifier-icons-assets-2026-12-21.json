@@ -1,0 +1,92 @@
+[
+  {
+    "name": "Bibiri",
+    "path": "addon/Resources/ModifierIcons/Bibiri.png",
+    "width": 1254,
+    "height": 1254,
+    "bytes": 550860,
+    "sha256": "e67232707d69a9d6345c45d3f21cf43705c7456df3ab8071eed9abf7eef80ad3",
+    "visibleBoundsAlpha32": [
+      154,
+      206,
+      1099,
+      1089
+    ],
+    "maximumCornerAlpha": 20
+  },
+  {
+    "name": "BitCharacter",
+    "path": "addon/Resources/ModifierIcons/BitCharacter.png",
+    "width": 1254,
+    "height": 1254,
+    "bytes": 410570,
+    "sha256": "c731e18b694b046791ff9167086793406233d65587bc8d8a2dfe46406a0eea4c",
+    "visibleBoundsAlpha32": [
+      175,
+      189,
+      1078,
+      1072
+    ],
+    "maximumCornerAlpha": 0
+  },
+  {
+    "name": "DyingVoiceMessage",
+    "path": "addon/Resources/ModifierIcons/DyingVoiceMessage.png",
+    "width": 1254,
+    "height": 1254,
+    "bytes": 629500,
+    "sha256": "a4fbaafbf20fd547c74750793b1e285066c2e0bafd9c313fe75565bce0b05917",
+    "visibleBoundsAlpha32": [
+      134,
+      223,
+      1142,
+      1086
+    ],
+    "maximumCornerAlpha": 0
+  },
+  {
+    "name": "LimitSpeech",
+    "path": "addon/Resources/ModifierIcons/LimitSpeech.png",
+    "width": 1254,
+    "height": 1254,
+    "bytes": 627602,
+    "sha256": "4b2abe305f0469592c53b3350e37238cc4655a735a873bc63bb4c0b5f1c9c132",
+    "visibleBoundsAlpha32": [
+      236,
+      75,
+      1005,
+      1222
+    ],
+    "maximumCornerAlpha": 0
+  },
+  {
+    "name": "NGWord",
+    "path": "addon/Resources/ModifierIcons/NGWord.png",
+    "width": 1254,
+    "height": 1254,
+    "bytes": 689496,
+    "sha256": "843abaa1c749e90ad02af4298af909b1a5f76f35cc74155cc66223f212ff277a",
+    "visibleBoundsAlpha32": [
+      141,
+      236,
+      1085,
+      1117
+    ],
+    "maximumCornerAlpha": 0
+  },
+  {
+    "name": "Talkative",
+    "path": "addon/Resources/ModifierIcons/Talkative.png",
+    "width": 1254,
+    "height": 1254,
+    "bytes": 711043,
+    "sha256": "798fa181cc93c92809a34a3514add41f40689030a0a765afa794bb0ec0ca00bf",
+    "visibleBoundsAlpha32": [
+      90,
+      174,
+      1142,
+      1147
+    ],
+    "maximumCornerAlpha": 0
+  }
+]

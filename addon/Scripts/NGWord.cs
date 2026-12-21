@@ -35,7 +35,7 @@ public sealed class NGWord : DefinedAllocatableModifierTemplate, DefinedAllocata
         ConfigurationHolder.SetDisplayState(() => Enabled ? ConfigurationHolderState.Activated : ConfigurationHolderState.Inactivated);
         NebulaAPI.Logging.NebulaLogger("TanukiSpeech").Message("NG all-player option=" + (bool)Enabled + "; config=" + DataSaver.DataSaverFolderPath);
     }
-    Virial.Media.Image? DefinedAssignable.IconImage => VoiceRoleIcons.NGWord;
+    Virial.Media.Image? DefinedAssignable.IconImage => ModifierIcons.NGWord;
     bool IAssignableDocument.HasTips => true;
     bool ISpawnable.IsSpawnable => Enabled;
     void HasAssignmentRoutine.TryAssign(IRoleTable table)
@@ -93,6 +93,7 @@ public sealed class NGWord : DefinedAllocatableModifierTemplate, DefinedAllocata
         void RuntimeAssignable.OnActivated() { }
         void RuntimeAssignable.DecorateNameConstantly(ref string name, bool canSeeAllInfo, bool inEndScene)
         {
+            if (AmOwner || canSeeAllInfo || inEndScene) name += ModifierIcons.Tag(MyRole);
             // NoS builds the result role history with inEndScene=true, including
             // living players and former modifier instances. Never reveal it in play.
             if (inEndScene && entry != null)

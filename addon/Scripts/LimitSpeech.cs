@@ -31,7 +31,7 @@ public sealed class LimitSpeech : DefinedAllocatableModifierTemplate, DefinedAll
         ConfigurationHolder!.Illustration = VoiceRoleIcons.LimitSpeech;
         ConfigurationHolder.AppendConfiguration(MicrophoneTest.Option(() => Threshold));
     }
-    Virial.Media.Image? DefinedAssignable.IconImage => VoiceRoleIcons.LimitSpeech;
+    Virial.Media.Image? DefinedAssignable.IconImage => ModifierIcons.LimitSpeech;
     RuntimeModifier RuntimeAssignableGenerator<RuntimeModifier>.CreateInstance(Player player, int[] arguments) => new Instance(player);
 
     public sealed class Instance : RuntimeAssignableTemplate, RuntimeModifier
@@ -51,7 +51,7 @@ public sealed class LimitSpeech : DefinedAllocatableModifierTemplate, DefinedAll
         public Instance(Player player) : base(player) { }
         void RuntimeAssignable.DecorateNameConstantly(ref string name, bool canSeeAllInfo, bool inEndScene)
         {
-            if (AmOwner || canSeeAllInfo) name += " [" + NebulaAPI.Language.Translate("role.tanukiLimitSpeech.short") + "]";
+            if (AmOwner || canSeeAllInfo) name += ModifierIcons.Tag(MyRole);
         }
         void RuntimeAssignable.OnActivated() { if (AmOwner) Initialize(); }
         private void Initialize()

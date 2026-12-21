@@ -29,7 +29,7 @@ public sealed class BitCharacter : DefinedAllocatableModifierTemplate, DefinedAl
         ConfigurationHolder!.Illustration = BitCharacterVisual.Icon;
         ConfigurationHolder.AddTags(AddonRoleTag.Tag);
     }
-    Virial.Media.Image? DefinedAssignable.IconImage => BitCharacterVisual.Icon;
+    Virial.Media.Image? DefinedAssignable.IconImage => ModifierIcons.BitCharacter;
     bool IAssignableDocument.HasTips => true;
     RuntimeModifier RuntimeAssignableGenerator<RuntimeModifier>.CreateInstance(Player player, int[] arguments) => new Instance(player);
 
@@ -44,7 +44,11 @@ public sealed class BitCharacter : DefinedAllocatableModifierTemplate, DefinedAl
         public Instance(Player player) : base(player) => progress = new((float)Two, (float)Four, (float)Eight, (float)Sixteen, (float)ThirtyTwo);
         void RuntimeAssignable.DecorateNameConstantly(ref string name, bool canSeeAllInfo, bool inEndScene)
         {
-            if ((AmOwner || canSeeAllInfo) && stage < BitCharacterProgress.FinalStage) name += " [" + BitCharacterProgress.Bits[stage] + "bit]";
+            if (AmOwner || canSeeAllInfo || inEndScene)
+            {
+                name += ModifierIcons.Tag(MyRole);
+                if (stage < BitCharacterProgress.FinalStage) name += " [" + BitCharacterProgress.Bits[stage] + "bit]";
+            }
         }
         void RuntimeAssignable.OnActivated() => ChangeStage(0);
         public void ChangeStage(int next)
@@ -64,7 +68,7 @@ public sealed class BitCharacter : DefinedAllocatableModifierTemplate, DefinedAl
                 visual?.Dispose(); visual = null; visible = false;
                 return;
             }
-            BitCharacterBroadcast.Set(MyPlayer.PlayerId, stage);
+            BitCharacterBroadcast.Set(MyPlayer.PlayerId, stage, NGWordSubmission.VoiceModifiersPaused);
             if (stage == BitCharacterProgress.FinalStage || visible || Time.unscaledTime < nextTry) return;
             nextTry = Time.unscaledTime + 1f;
             try { visual = new BitCharacterVisual(MyPlayer, stage); visible = true; }
@@ -74,7 +78,7 @@ public sealed class BitCharacter : DefinedAllocatableModifierTemplate, DefinedAl
         {
             Refresh();
             visual?.Update();
-            bool running = AmOwner && !MyPlayer.IsDead && !MyPlayer.IsDisconnected &&
+            bool running = AmOwner && !MyPlayer.IsDead && !MyPlayer.IsDisconnected && !NGWordSubmission.VoiceModifiersPaused &&
                 AmongUsClient.Instance != null && AmongUsClient.Instance.GameState == InnerNet.InnerNetClient.GameStates.Started &&
                 IntroCutscene.Instance == null && MeetingHud.Instance == null && ExileController.Instance == null;
             if (progress.Advance(Time.deltaTime, running)) StageRpc.Invoke((MyPlayer, progress.Stage));

@@ -29,7 +29,7 @@ public sealed class Talkative : DefinedAllocatableModifierTemplate, DefinedAlloc
         ConfigurationHolder.AddTags(AddonRoleTag.Tag);
         ConfigurationHolder.AppendConfiguration(MicrophoneTest.Option(() => Threshold));
     }
-    Virial.Media.Image? DefinedAssignable.IconImage => VoiceRoleIcons.Talkative;
+    Virial.Media.Image? DefinedAssignable.IconImage => ModifierIcons.Talkative;
     RuntimeModifier RuntimeAssignableGenerator<RuntimeModifier>.CreateInstance(Player player, int[] arguments) => new Instance(player);
 
     public sealed class Instance : RuntimeAssignableTemplate, RuntimeModifier
@@ -37,7 +37,7 @@ public sealed class Talkative : DefinedAllocatableModifierTemplate, DefinedAlloc
         DefinedModifier RuntimeModifier.Modifier => MyRole;
         void RuntimeAssignable.DecorateNameConstantly(ref string name, bool canSeeAllInfo, bool inEndScene)
         {
-            if (AmOwner || canSeeAllInfo) name += " [" + NebulaAPI.Language.Translate("role.tanukiTalkative.short") + "]";
+            if (AmOwner || canSeeAllInfo) name += ModifierIcons.Tag(MyRole);
         }
         private readonly SilenceCountdown countdown = new();
         private readonly Stopwatch clock = Stopwatch.StartNew();

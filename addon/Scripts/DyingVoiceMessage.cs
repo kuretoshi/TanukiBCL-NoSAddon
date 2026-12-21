@@ -29,7 +29,7 @@ public sealed class DyingVoiceMessage : DefinedAllocatableModifierTemplate, Defi
         ConfigurationHolder!.Illustration = DyingVoiceVisual.Icon;
         ConfigurationHolder.AddTags(AddonRoleTag.Tag);
     }
-    Virial.Media.Image? DefinedAssignable.IconImage => DyingVoiceVisual.Icon;
+    Virial.Media.Image? DefinedAssignable.IconImage => ModifierIcons.DyingVoiceMessage;
     bool IAssignableDocument.HasTips => true;
     RuntimeModifier RuntimeAssignableGenerator<RuntimeModifier>.CreateInstance(Player player, int[] arguments) => new Instance(player);
 
@@ -59,7 +59,7 @@ public sealed class DyingVoiceMessage : DefinedAllocatableModifierTemplate, Defi
         void RuntimeAssignable.OnActivated() { }
         void RuntimeAssignable.DecorateNameConstantly(ref string name, bool canSeeAllInfo, bool inEndScene)
         {
-            if (canSeeAllInfo || inEndScene) name += " [" + NebulaAPI.Language.Translate("role.tanukiDyingVoice.short") + "]";
+            if (canSeeAllInfo || inEndScene) name += ModifierIcons.Tag(MyRole);
         }
 
         [OnlyMyPlayer]

@@ -1,0 +1,31 @@
+{
+  "tool": "built-in image_gen",
+  "date": "2026-12-21",
+  "prompts": [
+    {
+      "name": "Bibiri",
+      "prompt": "Use case: logo-brand. Asset type: tiny individual modifier icon for a Nebula on the Ship game addon. Create ONE centered, square, very simple bold cartoon pictogram, a readable silhouette at 24 pixels. Flat white filled symbol with thick black outer contour and generously spaced internal black divisions. Transparent background with actual alpha; no background tile, no badge frame, no text, no letters, no watermark, no gradient, no glow, no tiny decoration. Occupy the middle 80% with equal margins. Consistent clean friendly game HUD style, smooth edges, front-facing. This is a single independent PNG icon, not a sheet. Subject: a scared space-crewmate visor with a single large sweat drop and two short shaking marks; convey fright."
+    },
+    {
+      "name": "Talkative",
+      "prompt": "Use case: logo-brand. Asset type: tiny individual modifier icon for a Nebula on the Ship game addon. Create ONE centered, square, very simple bold cartoon pictogram, a readable silhouette at 24 pixels. Flat white filled symbol with thick black outer contour and generously spaced internal black divisions. Transparent background with actual alpha; no background tile, no badge frame, no text, no letters, no watermark, no gradient, no glow, no tiny decoration. Occupy the middle 80% with equal margins. Consistent clean friendly game HUD style, smooth edges, front-facing. This is a single independent PNG icon, not a sheet. Subject: two overlapping rounded speech bubbles, one with three large dots; convey a talkative player."
+    },
+    {
+      "name": "LimitSpeech",
+      "prompt": "Use case: logo-brand. Asset type: tiny individual modifier icon for a Nebula on the Ship game addon. Create ONE centered, square, very simple bold cartoon pictogram, a readable silhouette at 24 pixels. Flat white filled symbol with thick black outer contour and generously spaced internal black divisions. Transparent background with actual alpha; no background tile, no badge frame, no text, no letters, no watermark, no gradient, no glow, no tiny decoration. Occupy the middle 80% with equal margins. Consistent clean friendly game HUD style, smooth edges, front-facing. This is a single independent PNG icon, not a sheet. Subject: a simple microphone in front of a large stopwatch, minimal dial with one thick hand; convey limited speaking time."
+    },
+    {
+      "name": "NGWord",
+      "prompt": "Use case: logo-brand. Asset type: tiny individual modifier icon for a Nebula on the Ship game addon. Create ONE centered, square, very simple bold cartoon pictogram, a readable silhouette at 24 pixels. Flat white filled symbol with thick black outer contour and generously spaced internal black divisions. Transparent background with actual alpha; no background tile, no badge frame, no text, no letters, no watermark, no gradient, no glow, no tiny decoration. Occupy the middle 80% with equal margins. Consistent clean friendly game HUD style, smooth edges, front-facing. This is a single independent PNG icon, not a sheet. Subject: one large speech bubble crossed by a bold diagonal prohibition slash; convey a forbidden spoken word without writing any words."
+    },
+    {
+      "name": "DyingVoiceMessage",
+      "prompt": "Use case: logo-brand. Asset type: tiny individual modifier icon for a Nebula on the Ship game addon. Create ONE centered, square, very simple bold cartoon pictogram, a readable silhouette at 24 pixels. Flat white filled symbol with thick black outer contour and generously spaced internal black divisions. Transparent background with actual alpha; no background tile, no badge frame, no text, no letters, no watermark, no gradient, no glow, no tiny decoration. Occupy the middle 80% with equal margins. Consistent clean friendly game HUD style, smooth edges, front-facing. This is a single independent PNG icon, not a sheet. Subject: a small friendly ghost silhouette holding a microphone, with one bold sound arc; convey a dead player's recorded voice."
+    },
+    {
+      "name": "BitCharacter",
+      "prompt": "Use case: logo-brand. Asset type: tiny individual modifier icon for a Nebula on the Ship game addon. Create ONE centered, square, very simple bold cartoon pictogram, a readable silhouette at 24 pixels. Flat white filled symbol with thick black outer contour and generously spaced internal black divisions. Transparent background with actual alpha; no background tile, no badge frame, no text, no letters, no watermark, no gradient, no glow, no tiny decoration. Occupy the middle 80% with equal margins. Consistent clean friendly game HUD style, smooth edges, front-facing. This is a single independent PNG icon, not a sheet. Subject: a blocky pixel-art space-crewmate silhouette with a single square visor and stepped square edges; convey a character reduced to low bit resolution; retain crisp stair-step contours rather than round outlines."
+    }
+  ],
+  "bibiriCleanup": "Keep central character unchanged; remove stray noise from outer margins; fully transparent background."
+}

@@ -29,6 +29,26 @@ Check(AddonLinkState.Snapshot(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())["b
 BitCharacterBroadcast.Set(3,6);
 Check(AddonLinkState.Snapshot(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())["bits"][0].GetProperty("stage").GetInt32()==6,"final original stage broadcast");
 BitCharacterBroadcast.Remove(3);
+foreach (int activeStage in Enumerable.Range(0, BitCharacterProgress.Bits.Length))
+{
+    BitCharacterBroadcast.Set(4, activeStage);
+    BitCharacterBroadcast.Set(5, 2);
+    BitCharacterBroadcast.Set(4, activeStage, voicePaused: true);
+    var pausedRows = AddonLinkState.Snapshot(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())["bits"];
+    Check(pausedRows[0].GetProperty("stage").GetInt32() == BitCharacterProgress.FinalStage &&
+        pausedRows[1].GetProperty("stage").GetInt32() == 2,
+        "NG input suspends only this holder's audio through the normal-voice wire value");
+    BitCharacterBroadcast.Set(4, activeStage, voicePaused: false);
+    Check(AddonLinkState.Snapshot(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())["bits"][0].GetProperty("stage").GetInt32() == activeStage,
+        "Closing NG input restores every active voice stage without restarting progression");
+    BitCharacterBroadcast.Remove(4); BitCharacterBroadcast.Remove(5);
+}
+var ngPausedProgress = new BitCharacterProgress(5, 10, 15, 20, 25);
+ngPausedProgress.Advance(4.9, true);
+Check(!ngPausedProgress.Advance(120, false) && ngPausedProgress.Stage == 0 && Math.Abs(ngPausedProgress.Remaining - .1) < 1e-9,
+    "NG input retains the stage and remaining time even at a stage boundary");
+Check(ngPausedProgress.Advance(.2, true) && ngPausedProgress.Stage == 1,
+    "Bit stage progression resumes after the existing remaining time");
 foreach(string name in new[]{"BitCharacter2","BitCharacter4","BitCharacter32","SuperHero","EvilHero"}) MoreCosmic.AllHats[CosmicHat.IdToProductId("TanukiBCL_"+name)]=new CosmicHat(name);
 var player=new PlayerControl();
 var bit=new HeroCostume(player,"BitCharacter2",true);bit.Update();
