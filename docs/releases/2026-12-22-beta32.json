@@ -1,0 +1,28 @@
+{
+  "version": "0.1.0-β32",
+  "build": 71,
+  "date": "2026-12-22",
+  "asset": "TanukiBCL-NoSAddon.zip",
+  "bytes": 15279100,
+  "sha256": "43f89acbb1df111c677dbbdc117307b1395f03a27dee59e2b3d3fe74cabd19f6",
+  "zipEntries": 266,
+  "scripts": 130,
+  "checks": {
+    "windowsCompile": "130 scripts, 0 errors and warnings",
+    "androidCompile": "130 scripts with ANDROID and restricted networking references",
+    "ngSubmission": "2-24 players, 100 seeds, separate fields, deadline boundary, independent clocks, fallback author and disconnect cases",
+    "zip": "all entry bytes match source; slash paths only"
+  },
+  "recommendedClients": {
+    "desktop": "3.2.75",
+    "lite": "3.2.75",
+    "net": "3.2.75-net-beta.1",
+    "webMobile": "3.75"
+  },
+  "limitations": [
+    "Live microphone multiplayer, result layout and input timer synchronization not verified in-game.",
+    "Windows Japanese IME required; Tauri not updated.",
+    "iOS native voice route does not support recorded-role playback.",
+    "VoiceStone intermittent recognition cause remains unconfirmed."
+  ]
+}

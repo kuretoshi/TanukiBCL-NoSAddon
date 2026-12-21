@@ -19,6 +19,11 @@ public sealed class NGWord : DefinedAllocatableModifierTemplate, DefinedAllocata
     private static readonly BoolConfiguration Meetings = NebulaAPI.Configurations.Configuration("options.role.tanukiNGWord.meetings", true);
     private static readonly BoolConfiguration HideOwnWord = NebulaAPI.Configurations.Configuration("options.role.tanukiNGWord.hideOwnWord", false);
     private static readonly BoolConfiguration PlayerInput = NebulaAPI.Configurations.Configuration("options.role.tanukiNGWord.playerInput", false);
+    private static readonly IntegerConfiguration InputTime = NebulaAPI.Configurations.Configuration(
+        "options.role.tanukiNGWord.inputTime", (0, 12), 4, null,
+        count => count == 0 ? NebulaAPI.Language.Translate("options.noLimit") :
+            string.Format(NebulaAPI.Language.Translate("tanuki.ngInput.seconds"), count * 15));
+    public static int InputTimeSeconds => (int)InputTime * 15;
     private static readonly IntegerConfiguration AssignCount = NebulaAPI.Configurations.Configuration(
         "options.role.tanukiNGWord.assignCount", (0, 24), 0, null,
         count => count == 0 ? NebulaAPI.Language.Translate("options.role.tanukiNGWord.everyone") : count.ToString());
@@ -27,7 +32,7 @@ public sealed class NGWord : DefinedAllocatableModifierTemplate, DefinedAllocata
     public static bool UsesPlayerInput => Enabled && PlayerInput;
     public static readonly NGWord MyRole = new();
     private static object? assignedGame;
-    private NGWord() : base("tanukiNGWord", "TNG", new Virial.Color(245, 140, 70), new IConfiguration[] { Enabled, Meetings, HideOwnWord, PlayerInput, AssignCount })
+    private NGWord() : base("tanukiNGWord", "TNG", new Virial.Color(245, 140, 70), new IConfiguration[] { Enabled, Meetings, HideOwnWord, PlayerInput, InputTime, AssignCount })
     {
         ConfigurationHolder!.Illustration = VoiceRoleIcons.NGWord;
         ConfigurationHolder.AddTags(AddonRoleTag.Tag);

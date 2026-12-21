@@ -25,6 +25,15 @@ public static class NGWordSettings
         return reader.ReadToEnd();
     }
     public static IConfiguration Option() => NebulaAPI.Configurations.Configuration(() => null, Widget, () => CanEdit);
+    public static NGWordEntry[] LoadForTimeout()
+    {
+        try { return Files.Load(); }
+        catch (Exception ex) when (IsFileError(ex))
+        {
+            try { return NGWordList.Parse(Template()); }
+            catch (Exception fallback) when (IsFileError(fallback)) { return NGWordList.Parse("タスク|たすく"); }
+        }
+    }
     private static GUIWidget Widget()
     {
         Refresh();

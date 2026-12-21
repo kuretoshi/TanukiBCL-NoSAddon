@@ -32,6 +32,28 @@ foreach (string invalid in new[] { "", "a", "#comment", "ab\ncd", "ab<cd", "ab|"
     Check(!NGWordSubmissionRound.TryParse(invalid, out _), "Invalid input rejected: " + invalid);
 Check(NGWordSubmissionRound.TryParse("  漢字|かんじ  ", out var entry) && entry!.Display == "漢字" && entry.Words.Length == 2, "Reading retained");
 var duplicate = new NGWordSubmissionRound(new byte[] { 0, 1 });
+Check(NGWordSubmissionRound.TryCompose(" 醤油 ", " しょうゆ ", "しょーゆ", out var composed) && composed == "醤油|しょうゆ|しょーゆ", "Separate fields compose a valid wire word and two readings");
+Check(NGWordSubmissionRound.TryCompose("NGワード", "", "", out composed) && composed == "NGワード", "Both readings may be omitted");
+Check(NGWordSubmissionRound.TryCompose("鶏肉", "", "とりにく", out composed) && composed == "鶏肉|とりにく", "Second reading works when first is empty");
+foreach (var fields in new[] { new[] { "", "よみ", "" }, new[] { "醤油|しょうゆ", "", "" }, new[] { "醤油", "しょ\nうゆ", "" }, new[] { "鶏肉", "a", "" }, new[] { "鶏肉", "<tag>", "" } })
+    Check(!NGWordSubmissionRound.TryCompose(fields[0], fields[1], fields[2], out _), "Separate fields reject missing word, separators and malformed readings");
 duplicate.Submit(0, "same"); duplicate.Submit(1, "same");
 Check(duplicate.Allocate(new Random(1))!.Count == 2, "Identical text from different authors allowed");
+var timed = new NGWordSubmissionRound(new byte[] { 0, 1, 2 });
+Check(!timed.HasTimedOut(1000000) && timed.RemainingMilliseconds(1000000) == -1, "Unlimited round never expires");
+timed.SyncRemaining(5000, 60000);
+Check(timed.RemainingMilliseconds(5000) == 60000 && !timed.HasTimedOut(64999) && timed.HasTimedOut(65000), "Configured timer expires exactly on its boundary");
+timed.SyncRemaining(950000, 30000);
+Check(timed.RemainingMilliseconds(950000) == 30000 && timed.HasTimedOut(980000), "Remote remaining time does not depend on matching PC clocks");
+timed.SyncRemaining(1000000, -1);
+Check(!timed.HasTimedOut(long.MaxValue), "Unlimited synchronization clears an old deadline");
+timed.Submit(0, "original");
+timed.Retain(new byte[] { 0, 1 });
+timed.CompleteMissing(NGWordList.Parse("fallback|ふぉーるばっく"), new Random(1));
+Check(timed.Confirmed == 2, "Timeout only fills missing connected players");
+var timedResult = timed.Allocate(new Random(1))!;
+Check(timedResult[1].Display == "original" && timedResult[1].AuthorId == 0, "Timeout preserves confirmed words and their authors");
+Check(timedResult[0].Display == "fallback" && timedResult[0].AuthorId == null, "Timeout fallback is credited to the word list");
+timed.CompleteMissing(NGWordList.Parse("replacement"), new Random(1));
+Check(timed.Allocate(new Random(1))![0].Display == "fallback", "Repeated timeout completion never changes an assigned entry");
 Console.WriteLine("NG submission tests passed (2-24 players, 100 seeds each; validation and disconnects).");

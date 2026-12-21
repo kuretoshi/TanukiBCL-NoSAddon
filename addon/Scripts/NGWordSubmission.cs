@@ -23,8 +23,9 @@ public static class NGWordSubmission
     private static bool finished, started, preview, previewConfirmed, startGate, showingWaiting;
     private static int host;
     private static MetaScreen? window;
-    private static string draft = "", error = "";
+    private static string draft = "", reading = "", alternative = "", error = "";
     private static long retryAt, nextBegin;
+    private static long Now => Environment.TickCount64;
     public static bool Waiting => started && !finished && ReferenceEquals(game, NebulaAPI.CurrentGame) &&
         AmongUsClient.Instance != null && AmongUsClient.Instance.GameState == InnerNet.InnerNetClient.GameStates.Started;
     // Cover the whole round, including confirmed players waiting for others.
@@ -37,19 +38,26 @@ public static class NGWordSubmission
     {
         if (ReferenceEquals(game, NebulaAPI.CurrentGame)) return;
         Close(); game = NebulaAPI.CurrentGame; session = ""; round = null;
-        finished = started = startGate = false; draft = error = ""; retryAt = nextBegin = 0;
+        finished = started = startGate = false; draft = reading = alternative = error = ""; retryAt = nextBegin = 0;
         host = AmongUsClient.Instance == null ? -1 : AmongUsClient.Instance.HostId;
     }
-    private static readonly RemoteProcess<(string session, byte[] players)> BeginRpc = new("TanukiNGInputBeginV1", (data, _) =>
+    private static readonly RemoteProcess<(string session, byte[] players, int remaining)> BeginRpc = new("TanukiNGInputBeginV2", (data, _) =>
     {
         SyncGame();
-        if (game == null || finished || session == data.session) return;
+        if (game == null || finished) return;
+        if (session == data.session)
+        {
+            if (!AmongUsClient.Instance.AmHost) round?.SyncRemaining(Now, data.remaining);
+            return;
+        }
         session = data.session; round = new(data.players); started = true;
+        round.SyncRemaining(Now, data.remaining);
     });
     private static readonly RemoteProcess<(string session, byte player, string value)> SubmitRpc = new("TanukiNGInputSubmitV1", (data, _) =>
     {
         SyncGame();
         if (!Waiting || data.session != session || round == null) return;
+        if (AmongUsClient.Instance.AmHost && round.HasTimedOut(Now)) return;
         round.Submit(data.player, data.value);
     });
     private static readonly RemoteProcess<(string session, bool cancelled)> EndRpc = new("TanukiNGInputEndV1", (data, _) =>
@@ -101,7 +109,7 @@ public static class NGWordSubmission
     public static void ShowPreview()
     {
         if (Waiting || startGate) return;
-        preview = true; previewConfirmed = false; draft = error = "";
+        preview = true; previewConfirmed = false; draft = reading = alternative = error = "";
         Close(); Open();
     }
     public static void Tick()
@@ -112,19 +120,21 @@ public static class NGWordSubmission
         if (game == null || AmongUsClient.Instance == null || AmongUsClient.Instance.GameState != InnerNet.InnerNetClient.GameStates.Started) { Close(); return; }
         if (!NGWord.UsesPlayerInput || !startGate) return;
         if (!started && AmongUsClient.Instance.AmHost)
-            BeginRpc.Invoke((Guid.NewGuid().ToString("N"), Roster()));
+            BeginRpc.Invoke((Guid.NewGuid().ToString("N"), Roster(), NGWord.InputTimeSeconds == 0 ? -1 : NGWord.InputTimeSeconds * 1000));
         if (!Waiting || round == null) return;
-        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        long now = Now;
         if (AmongUsClient.Instance.AmHost && now >= nextBegin)
         {
             nextBegin = now + 1500;
-            BeginRpc.Invoke((session, Roster()));
+            BeginRpc.Invoke((session, Roster(), round.RemainingMilliseconds(now)));
         }
         // Host changes cancel this collection rather than leaving everybody frozen.
         if (host != AmongUsClient.Instance.HostId) { finished = true; Close(); return; }
         round.Retain(Roster());
         if (AmongUsClient.Instance.AmHost && round.Count < 2)
         { EndRpc.Invoke((session, true)); return; }
+        if (AmongUsClient.Instance.AmHost && round.HasTimedOut(now) && round.Confirmed < round.Count)
+            round.CompleteMissing(NGWordSettings.LoadForTimeout(), System.Random.Shared);
         if (AmongUsClient.Instance.AmHost && round.Confirmed == round.Count)
         {
             var allocation = round.Allocate(System.Random.Shared, NGWord.AssignmentCount)!;
@@ -143,11 +153,16 @@ public static class NGWordSubmission
     private static TextAttribute Attr(float height = .4f) => new(NebulaAPI.GUI.GetAttribute(AttributeAsset.OptionsTitleHalf))
     { Font = NebulaAPI.GUI.GetFont(FontAsset.Gothic), Size = new(6f, height), Wrapping = true,
       Alignment = Virial.Text.TextAlignment.Center, FontSize = new(1.5f, 1.2f, 1.5f) };
+    private static string TimerText()
+    {
+        int remaining = preview ? (NGWord.InputTimeSeconds == 0 ? -1 : NGWord.InputTimeSeconds * 1000) : round?.RemainingMilliseconds(Now) ?? -1;
+        return remaining < 0 ? T("noTimeLimit") : string.Format(T("remaining"), (remaining + 999) / 1000);
+    }
     private static void Open()
     {
         var parent = UnityHelper.FindCamera(LayerMask.NameToLayer("UI"))?.transform;
         if (parent == null) return;
-        window = MetaScreen.GenerateWindow(new Vector2(6.8f, 3.5f), parent, Vector3.zero, true, false, withCloseButton: false);
+        window = MetaScreen.GenerateWindow(new Vector2(6.8f, 4.2f), parent, Vector3.zero, true, false, withCloseButton: false);
         // MetaScreen normally dims the scene; the pre-game entry screen is opaque.
         var black = window.transform.parent.Find("BlackScreen")?.GetComponent<SpriteRenderer>();
         if (black != null) black.color = UnityEngine.Color.black;
@@ -161,19 +176,26 @@ public static class NGWordSubmission
         {
             var waiting = NebulaAPI.GUI.VerticalHolder(GUIAlignment.Center,
                 NebulaAPI.GUI.RawText(GUIAlignment.Center, Attr(.8f), T("waiting")),
-                NebulaAPI.GUI.RealtimeText(GUIAlignment.Center, Attr(), () =>
-                    T("progress") + (preview ? "1/2" : (round?.Confirmed ?? 0) + "/" + (round?.Count ?? 0)), 20));
+                NebulaAPI.GUI.RealtimeText(GUIAlignment.Center, Attr(.65f), () =>
+                    T("progress") + (preview ? "1/2" : (round?.Confirmed ?? 0) + "/" + (round?.Count ?? 0)) + "\n" + TimerText(), 20));
             window.SetWidget(preview ? NebulaAPI.GUI.VerticalHolder(GUIAlignment.Center, waiting,
                 NebulaAPI.GUI.RawButton(GUIAlignment.Center, Attr(), T("previewEnd"), _ => { preview = false; Close(); })) : waiting,
                 new Virial.Compat.Vector2(.5f, .5f), out _);
             return;
         }
-        var field = new GUITextField(GUIAlignment.Center, new(5.8f, .45f))
-        { DefaultText = draft, MaxLines = 1, FontSize = 1.7f, IsSharpField = false, WithMaskMaterial = false,
-          LostFocusAction = value => draft = value };
+        var label = new TextAttribute(Attr()) { Size = new(2f, .45f), FontSize = new(1.3f, 1.1f, 1.3f) };
+        GUIWidget Input(string key, string current, Action<string> change) => NebulaAPI.GUI.HorizontalHolder(GUIAlignment.Center,
+            NebulaAPI.GUI.RawText(GUIAlignment.Center, label, T(key)),
+            new GUITextField(GUIAlignment.Center, new(4f, .45f))
+            { DefaultText = current, MaxLines = 1, FontSize = 1.7f, IsSharpField = false, WithMaskMaterial = false,
+              LostFocusAction = value => change(value) });
         window.SetWidget(NebulaAPI.GUI.VerticalHolder(GUIAlignment.Center,
             NebulaAPI.GUI.RawText(GUIAlignment.Center, Attr(), T("title")),
-            NebulaAPI.GUI.RawText(GUIAlignment.Center, Attr(.8f), T("hint")), field,
+            NebulaAPI.GUI.RealtimeText(GUIAlignment.Center, Attr(.35f), TimerText, 10),
+            NebulaAPI.GUI.RawText(GUIAlignment.Center, Attr(.7f), T("hint")),
+            Input("display", draft, value => draft = value),
+            Input("reading", reading, value => reading = value),
+            Input("alternative", alternative, value => alternative = value),
             NebulaAPI.GUI.RawButton(GUIAlignment.Center, Attr(), T("confirm"), _ => Confirm()),
             NebulaAPI.GUI.RealtimeText(GUIAlignment.Center, Attr(.65f), () =>
                 (preview ? (error.Length > 0 ? error : T("previewHint")) : T("progress") + (round?.Confirmed ?? 0) + "/" + (round?.Count ?? 0) + "\n" +
@@ -183,17 +205,17 @@ public static class NGWordSubmission
     private static void Confirm()
     {
         TextField.LoseAllFocus();
+        if (!NGWordSubmissionRound.TryCompose(draft, reading, alternative, out string value)) { error = T("invalid"); return; }
         if (preview)
         {
-            if (!NGWordSubmissionRound.TryParse(draft, out _)) { error = T("invalid"); return; }
             previewConfirmed = true; Render(true); return;
         }
         if (!Waiting || round == null || PlayerControl.LocalPlayer == null || round.HasSubmitted(PlayerControl.LocalPlayer.PlayerId)) return;
-        if (!NGWordSubmissionRound.TryParse(draft, out _)) { error = T("invalid"); return; }
-        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        long now = Now;
+        if (round.HasTimedOut(now)) { error = T("timeUp"); return; }
         if (now < retryAt) return;
         retryAt = now + 1000;
-        SubmitRpc.Invoke((session, PlayerControl.LocalPlayer.PlayerId, draft.Trim()));
+        SubmitRpc.Invoke((session, PlayerControl.LocalPlayer.PlayerId, value));
     }
     private static void Close() { if (window != null) window.CloseScreen(); window = null; }
 }
