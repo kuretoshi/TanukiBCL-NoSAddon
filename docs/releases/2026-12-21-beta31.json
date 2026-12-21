@@ -1,0 +1,32 @@
+{
+  "version": "0.1.0-β31",
+  "build": 70,
+  "date": "2026-12-21",
+  "asset": "TanukiBCL-NoSAddon.zip",
+  "bytes": 15277310,
+  "sha256": "2f4fc87a2044a1e5dcd8f4441f6296f6f30aa04669b53812ee149e968fc749be",
+  "zipEntries": 266,
+  "scripts": 130,
+  "scriptSourceSha256": "695bb3566d0fbf46a0151810169e607a7f2cf6ce13a500c2fa86d1ad48922fef",
+  "checks": {
+    "windowsCompile": "130 scripts; zero errors and warnings",
+    "androidCompile": "130 scripts compiled under ANDROID with restricted network references",
+    "voiceStoneTests": "baseline failure reproduced; 200-point dense curve, bounded wire path, layout, deadline, retry and replay tests pass",
+    "bitCharacterTests": "all active stages pause to normal-voice wire value 6 and resume; partial timer boundary and existing visual/lifetime tests pass",
+    "gateTests": "passed, including voice camouflage, role state, loopback transport and recording regressions",
+    "images": "six images visually inspected; alpha and margins checked; asset hashes recorded",
+    "zip": "all entries use slash paths and match working source bytes"
+  },
+  "limitations": [
+    "Live-game drag, scaled font-atlas icons and multiplayer synchronization are not verified.",
+    "Actual microphone listening and Android device behavior are not verified.",
+    "Tauri unchanged; iOS native audio does not support recorded-role playback."
+  ],
+  "recommendedClients": {
+    "desktop": "3.2.74",
+    "lite": "3.2.74",
+    "net": "3.2.74-net-beta.1",
+    "webMobile": "3.74"
+  },
+  "workspace": "D:\\VSCode\\TanukiBCL-release-3.2.62\\addon"
+}
