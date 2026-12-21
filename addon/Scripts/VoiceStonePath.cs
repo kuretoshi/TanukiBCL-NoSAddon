@@ -103,10 +103,11 @@ public static class VoiceStonePath
     }
 
     // Return true whenever the displayed path changes. Straight continuations
-    // replace their previous endpoint so event frequency cannot exhaust 32 points.
+    // replace their previous endpoint. Dense curves keep the first/last points
+    // and drop the least significant interior point when the RPC budget is full.
     public static bool TryAppend(List<VoiceStonePoint> points, VoiceStonePoint point, float budget)
     {
-        if (points == null || points.Count >= MaximumPoints || !Finite(point) || !float.IsFinite(budget) ||
+        if (points == null || points.Count > MaximumPoints || !Finite(point) || !float.IsFinite(budget) ||
             budget < MinimumLength || budget > VoiceStoneRules.MaxCharacters * .8f) return false;
         float length = Length(points);
         if (!float.IsFinite(length) || length > budget + Epsilon) return false;
@@ -126,6 +127,19 @@ public static class VoiceStonePath
                 points[points.Count - 1] = point;
                 return true;
             }
+        }
+        if (points.Count == MaximumPoints)
+        {
+            int remove = 1;
+            double minimumLoss = double.PositiveInfinity;
+            for (int i = 1; i < points.Count - 1; i++)
+            {
+                // Prefer tiny redundant bends; keep endpoints and large corners.
+                double loss = Distance(points[i - 1], points[i]) + Distance(points[i], points[i + 1]) -
+                    Distance(points[i - 1], points[i + 1]);
+                if (loss < minimumLoss) { minimumLoss = loss; remove = i; }
+            }
+            points.RemoveAt(remove);
         }
         points.Add(point);
         return true;

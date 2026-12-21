@@ -171,8 +171,12 @@ public sealed class VoiceStone : DefinedRoleTemplate, DefinedRole, IAssignableDo
             if (UnityEngine.Input.GetMouseButtonDown(1) || UnityEngine.Input.GetKeyDown(UnityEngine.KeyCode.Escape))
             { CancelRpc.Invoke((MyPlayer, placement.Sequence)); return; }
             bool blocked = NebulaInput.SomeUiIsActive || AmongUsUtil.MapIsOpen || !UnityEngine.Application.isFocused;
-            if (blocked && dragging) { CancelRpc.Invoke((MyPlayer, placement.Sequence)); return; }
-            if (blocked) return;
+            if (blocked && dragging) { Log("Drawing cancelled: UI, map or focus changed"); CancelRpc.Invoke((MyPlayer, placement.Sequence)); return; }
+            if (blocked)
+            {
+                if (UnityEngine.Input.GetMouseButtonDown(0)) Log("Drawing blocked: UI=" + NebulaInput.SomeUiIsActive + "; map=" + AmongUsUtil.MapIsOpen + "; focused=" + UnityEngine.Application.isFocused);
+                return;
+            }
             if (dragging && !Eligible) { CancelRpc.Invoke((MyPlayer, placement.Sequence)); return; }
             if (!dragging) { TryStartDrawing(); return; }
             if (UnityEngine.Input.GetMouseButton(0)) AppendMouse();
@@ -180,13 +184,18 @@ public sealed class VoiceStone : DefinedRoleTemplate, DefinedRole, IAssignableDo
         }
         private void TryStartDrawing()
         {
-            if (!UnityEngine.Input.GetMouseButtonDown(0) || !Eligible) return;
+            if (!UnityEngine.Input.GetMouseButtonDown(0)) return;
+            if (!Eligible) { Log("Drawing blocked: player cannot move"); return; }
             var over = PassiveButtonManager.Instance?.currentOver;
-            // WideCamera's full-screen background ClickGuard forwards world clicks.
-            if (over != null && over.gameObject.name != "ClickGuard") return;
-            if (!MousePoint(out var point)) return;
+            // World objects may have passive buttons too. Only actual HUD/UI
+            // targets block a stroke; their object names are not an input API.
+            if (over != null && (over.gameObject.layer == UnityEngine.LayerMask.NameToLayer("UI") ||
+                (HudManager.Instance != null && over.transform.IsChildOf(HudManager.Instance.transform))))
+            { Log("Drawing blocked by HUD: " + over.gameObject.name); return; }
+            if (!MousePoint(out var point)) { Log("Drawing blocked: world camera unavailable"); return; }
             var position = MyPlayer.TruePosition;
-            if (Math.Pow(point.X - position.x, 2) + Math.Pow(point.Y - position.y, 2) > 4) return;
+            if (Math.Pow(point.X - position.x, 2) + Math.Pow(point.Y - position.y, 2) > 4)
+            { Log("Drawing blocked: start is more than two units from player"); return; }
             try { StartDrawing(point); }
             catch (Exception ex)
             {
@@ -205,6 +214,7 @@ public sealed class VoiceStone : DefinedRoleTemplate, DefinedRole, IAssignableDo
                 new Nebula.Player.SpeedModulator(0f, Vector2.One, true, (float)Math.Max(.1, placement.Expires - Now), false,
                     -1000000, movementTag, false), false));
             movementLocked = true; dragging = true;
+            Log("Drawing started request=" + placement.Sequence);
         }
         private static bool MousePoint(out VoiceStonePoint point)
         {
@@ -234,7 +244,8 @@ public sealed class VoiceStone : DefinedRoleTemplate, DefinedRole, IAssignableDo
             var path = VoiceStonePath.Flatten(drawing);
             var position = MyPlayer.TruePosition;
             ReleaseMovement(); dragging = false; drawing.Clear(); preview?.SetPath(drawing);
-            if (!VoiceStonePath.TryValidate(path, position.x, position.y, VoiceStoneRules.Count(placement.Word), CharacterWidth, out _)) return;
+            if (!VoiceStonePath.TryValidate(path, position.x, position.y, VoiceStoneRules.Count(placement.Word), CharacterWidth, out _))
+            { Log("Drawing too short or invalid; candidate retained; points=" + path.Length / 2); return; }
             PlaceRpc.Invoke((MyPlayer, placement.Sequence, placement.Word, path));
         }
         private void ReleaseMovement()

@@ -112,8 +112,24 @@ var straight = new List<VoiceStonePoint>();
 for (int i = 0; i <= 100; i++) VoiceStonePath.TryAppend(straight, new(i / 50f, 0), 2);
 Check(straight.Count == 2 && Near(VoiceStonePath.Length(straight), 2), "Dense straight motion does not exhaust point capacity");
 var capped = Enumerable.Range(0, VoiceStonePath.MaximumPoints).Select(i => new VoiceStonePoint(i * .01f, i % 2 * .01f)).ToList();
-var oldLast = capped[^1];
-Check(!VoiceStonePath.TryAppend(capped, new(1, 1), 9.6f) && capped.Count == 32 && capped[^1].X == oldLast.X && capped[^1].Y == oldLast.Y, "Point cap leaves the preview unchanged");
+Check(VoiceStonePath.TryAppend(capped, new(1, 1), 9.6f) && capped.Count == 32,
+    "A full curved preview still follows the pointer without enlarging its RPC");
+Point(capped[0], 0, 0, "Simplification preserves the drawing origin");
+Point(capped[^1], 1, 1, "Simplification retains the newest pointer endpoint");
+Check(VoiceStonePath.TryValidate(VoiceStonePath.Flatten(capped), 0, 0, 12, .8f, out _),
+    "A simplified full preview passes the same received-path validation");
+var denseCurve = new List<VoiceStonePoint>();
+for (int i = 0; i <= 200; i++)
+{
+    double angle = Math.PI * i / 600;
+    Check(VoiceStonePath.TryAppend(denseCurve, new((float)(3 * Math.Sin(angle)), (float)(3 * (1 - Math.Cos(angle)))), 9.6f),
+        "Dense non-collinear mouse motion continues beyond thirty-two samples");
+    Check(denseCurve.Count <= VoiceStonePath.MaximumPoints, "Every intermediate curve respects the wire point limit");
+}
+Point(denseCurve[0], 0, 0, "Dense curve origin is stable");
+Point(denseCurve[^1], (float)(3 * Math.Sin(Math.PI / 3)), 1.5f, "Dense curve reaches the final pointer");
+Check(VoiceStonePath.TryValidate(VoiceStonePath.Flatten(denseCurve), 0, 0, 12, .8f, out _),
+    "Dense curved stroke remains placeable");
 Check(!VoiceStonePath.TryAppend(straight, new(float.NaN, 0), 2) && !VoiceStonePath.TryAppend(straight, new(10001, 0), 2), "Invalid preview points are ignored");
 
 var placement = new VoiceStonePlacement();
