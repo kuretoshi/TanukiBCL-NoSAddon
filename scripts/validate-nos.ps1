@@ -4,7 +4,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $taskRoot = Split-Path $PSScriptRoot -Parent
 $gameRoot = (Resolve-Path -LiteralPath $GameDirectory).Path
-$compiler = Join-Path $gameRoot 'BepInEx/tools/AddonScriptCompiler.exe'
+$compiler = Join-Path $gameRoot 'Tools/AddonScriptCompiler.exe'
+if (!(Test-Path -LiteralPath $compiler)) { $compiler = Join-Path $gameRoot 'BepInEx/tools/AddonScriptCompiler.exe' }
 $references = Join-Path $gameRoot 'Cache/Dll/references.txt'
 if (!(Test-Path -LiteralPath $compiler) -or !(Test-Path -LiteralPath $references)) {
     throw 'Launch NoS once to create the addon compiler and reference list.'

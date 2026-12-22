@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 
 namespace TanukiBCL.Roles;
@@ -11,7 +10,6 @@ public static class VoiceStoneDictionaryRules
 {
     public const int MaximumBytes = 8192;
     private sealed record Entry(string word, string[] readings);
-    private static readonly JsonSerializerOptions Options = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private static string Text(JsonElement value, int maximum)
     {
         if (value.ValueKind != JsonValueKind.String || value.GetString() is not { Length: <= 128 } input) throw new ArgumentException("dictionary_text");
@@ -42,7 +40,22 @@ public static class VoiceStoneDictionaryRules
             }
             entries.Add(new(word, readings.ToArray()));
         }
-        string canonical = JsonSerializer.Serialize(new { schema = 1, entries }, Options);
+        // Text() permits only letters/digits/long-vowel marks: no JSON quoting or
+        // control characters can reach this writer. Keep UTF-8 canonical output
+        // without a dependency on Encodings.Web, absent from NoS's runtime references.
+        var builder = new StringBuilder("{\"schema\":1,\"entries\":[");
+        for (int i = 0; i < entries.Count; i++)
+        {
+            if (i > 0) builder.Append(',');
+            builder.Append("{\"word\":\"").Append(entries[i].word).Append("\",\"readings\":[");
+            for (int r = 0; r < entries[i].readings.Length; r++)
+            {
+                if (r > 0) builder.Append(',');
+                builder.Append('"').Append(entries[i].readings[r]).Append('"');
+            }
+            builder.Append("]}");
+        }
+        string canonical = builder.Append("]}").ToString();
         if (Encoding.UTF8.GetByteCount(canonical) > MaximumBytes) throw new ArgumentException("dictionary_size");
         return canonical;
     }

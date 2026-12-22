@@ -20,7 +20,8 @@ public static class HeroCostumeWardrobe
     private static readonly StringDataEntry Super = new("super", Preferences, HeroCostumeCatalog.DefaultSuper);
     private static readonly StringDataEntry Evil = new("evil", Preferences, HeroCostumeCatalog.DefaultEvil);
     private const int PageSize = 5;
-    private static bool InLobby => AmongUsClient.Instance != null && AmongUsClient.Instance.GameState == InnerNet.InnerNetClient.GameStates.Joined;
+    // The same wardrobe prefab also opens from the title screen, before joining a room.
+    private static bool CanConfigure => AmongUsClient.Instance == null || AmongUsClient.Instance.GameState != InnerNet.InnerNetClient.GameStates.Started;
     private static string T(string key) => NebulaAPI.Language.Translate("tanuki.heroCostume." + key);
     private static string Role(HeroKind kind) => NebulaAPI.Language.Translate("role." + (kind == HeroKind.Super ? "tanukiSuperHero" : "tanukiEvilHero") + ".name");
     public static string SelectedId(HeroKind kind) => HeroCostumeCatalog.Resolve(kind, (kind == HeroKind.Super ? Super : Evil).Value).Id;
@@ -28,18 +29,20 @@ public static class HeroCostumeWardrobe
     { Font = NebulaAPI.GUI.GetFont(FontAsset.Gothic), Size = new(width, height), Wrapping = false, Alignment = Virial.Text.TextAlignment.Center, FontSize = new(1.6f, 1.4f, 1.6f) };
     public static void Preprocess(NebulaPreprocessor preprocessor)
     {
-        new Harmony("tanuki.bcl.roles.heroCostumeWardrobe").Patch(AccessTools.Method(typeof(PlayerCustomizationMenu), nameof(PlayerCustomizationMenu.Start)),
-            postfix: new HarmonyMethod(typeof(HeroCostumeWardrobe), nameof(AddMenu)) { priority = Priority.Last });
+        var harmony = new Harmony("tanuki.bcl.roles.heroCostumeWardrobe");
+        foreach (string method in new[] { nameof(PlayerCustomizationMenu.Start), nameof(PlayerCustomizationMenu.Open) })
+            harmony.Patch(AccessTools.Method(typeof(PlayerCustomizationMenu), method),
+                postfix: new HarmonyMethod(typeof(HeroCostumeWardrobe), nameof(AddMenu)) { priority = Priority.Last });
     }
     private static void AddMenu(PlayerCustomizationMenu __instance)
     {
-        if (!InLobby || __instance.GetComponentsInChildren<PassiveButton>(true).Any(b => b.name == "TanukiHeroCostumeMenu")) return;
+        if (!CanConfigure || __instance.GetComponentsInChildren<PassiveButton>(true).Any(b => b.name == "TanukiHeroCostumeMenu")) return;
         var tabs = __instance.Tabs.ToArray().Where(t => t.Button != null && t.Tab != null)
             .OrderBy(t => t.Button.transform.position.x).ToArray();
         int petIndex = Array.FindIndex(tabs, t => t.Tab.TryCast<PetsTab>() != null);
-        if (petIndex < 0) return;
+        if (petIndex < 0) { Log("Pet tab is not ready; retry when the wardrobe opens."); return; }
         var buttons = tabs.Select(t => t.Button.GetComponentInParent<PassiveButton>()).ToArray();
-        if (buttons.Any(b => b == null) || buttons.Select(b => b.GetInstanceID()).Distinct().Count() != buttons.Length) return;
+        if (buttons.Any(b => b == null) || buttons.Select(b => b.GetInstanceID()).Distinct().Count() != buttons.Length) { Log("Native tab button hierarchy unavailable."); return; }
         var parent = buttons[petIndex].transform.parent;
         if (parent == null) return;
         var centers = buttons.Select(b => parent.InverseTransformPoint(b.transform.position)).ToArray();
@@ -100,10 +103,12 @@ public static class HeroCostumeWardrobe
         }
         // This is a launcher, not an InventoryTab: existing tab indices keep their meaning.
         __instance.ControllerSelectable?.Add(button);
+        Log("Added hero costume icon after pets; native tabs=" + tabs.Length);
     }
+    private static void Log(string message) => NebulaAPI.Logging.NebulaLogger("TanukiHeroWardrobe").Message(message);
     public static void Open(Transform parent)
     {
-        if (!InLobby || parent == null) return;
+        if (!CanConfigure || parent == null) return;
         var window = MetaScreen.GenerateWindow(new Vector2(6.2f, 2.9f), parent, Vector3.zero, true, true);
         GUIWidget Choice(HeroKind kind) => NebulaAPI.GUI.RawButton(GUIAlignment.Center, Attribute(),
             Role(kind) + ": " + HeroCostumeCatalog.Name(HeroCostumeCatalog.Resolve(kind, SelectedId(kind))),
@@ -116,7 +121,7 @@ public static class HeroCostumeWardrobe
     }
     private static void OpenChoices(Transform parent, HeroKind kind, int page)
     {
-        if (!InLobby || parent == null) return;
+        if (!CanConfigure || parent == null) return;
         var choices = HeroCostumeCatalog.For(kind);
         int pages = Math.Max(1, (choices.Length + PageSize - 1) / PageSize);
         page = Math.Clamp(page, 0, pages - 1);
@@ -124,7 +129,7 @@ public static class HeroCostumeWardrobe
         var window = MetaScreen.GenerateWindow(new Vector2(6.2f, 4.8f), parent, Vector3.zero, true, true);
         var rows = choices.Skip(page * PageSize).Take(PageSize).Select(option => NebulaAPI.GUI.RawButton(GUIAlignment.Center, Attribute(),
             (option.Id == selected ? "✓ " : "") + HeroCostumeCatalog.Name(option), _ => {
-                if (!InLobby) { window.CloseScreen(); return; }
+                if (!CanConfigure) { window.CloseScreen(); return; }
                 // Resolve again: an optional pack can become unavailable while its menu is open.
                 var valid = HeroCostumeCatalog.Resolve(kind, option.Id);
                 (kind == HeroKind.Super ? Super : Evil).SetValueWithoutSave(valid.Id);

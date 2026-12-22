@@ -5,6 +5,9 @@ static void Check(bool ok, string name) { if (!ok) throw new Exception(name); }
 const string A = """{"schema":1,"entries":[{"word":"もちの神","readings":["もちのかみ"]}]}""";
 const string B = """{"schema":1,"entries":[{"word":"ねこ","readings":[]}]}""";
 const string Empty = """{"schema":1,"entries":[]}""";
+Check(VoiceStoneDictionaryRules.Parse(A)==A,"Canonical Japanese JSON remains UTF-8 without an encoder dependency");
+string sizable="{\"schema\":1,\"entries\":["+string.Join(',',Enumerable.Range(0,75).Select(i=>"{\"word\":\"語"+i+"\",\"readings\":[\""+new string('あ',20)+"\"]}"))+"]}";
+Check(System.Text.Encoding.UTF8.GetByteCount(sizable)<=8192 && VoiceStoneDictionaryRules.Parse(sizable)==sizable,"Canonical size uses raw Japanese UTF-8, not escaped Unicode");
 var old = Environment.GetEnvironmentVariable("LOCALAPPDATA");
 var directory = Path.Combine(Path.GetTempPath(), "tanuki-room-dictionary-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(Path.Combine(directory, "TanukiBCL"));
