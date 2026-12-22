@@ -105,12 +105,14 @@ internal static class HeroCostumeWardrobePage
         var options = HeroCostumeCatalog.For(page.Kind);
         int count = Math.Max(1, (options.Length + PerPage - 1) / PerPage);
         page.Index = Math.Clamp(page.Index, 0, count - 1);
-        float cellWidth = leftWidth / Columns, cellHeight = Math.Min(1.45f, (h - 2.3f) / Rows);
+        float cellWidth = leftWidth / Columns, cellHeight = Math.Min(1.45f, (h - 2.4f) / Rows);
+        // Start below the bottom of the role buttons, not at a fixed row center.
+        float gridTop = h * .5f - 1.5f;
         string equipped = HeroCostumeWardrobe.SelectedId(page.Kind);
         for (int i = 0; i < Math.Min(PerPage, options.Length - page.Index * PerPage); i++)
         {
             var option = options[page.Index * PerPage + i];
-            float x = leftX + (i % Columns - 1) * cellWidth, y = h * .5f - 1.6f - i / Columns * cellHeight;
+            float x = leftX + (i % Columns - 1) * cellWidth, y = gridTop - (i / Columns + .5f) * cellHeight;
             var cell = Widget(page, NebulaAPI.GUI.RawButton(GUIAlignment.Center, Text(cellWidth - .2f, cellHeight - .16f), "", _ => {
                 page.Draft = option.Id; Draw(page);
             }, margin: .03f), x, y, cellWidth, cellHeight);
@@ -119,7 +121,7 @@ internal static class HeroCostumeWardrobePage
             image.transform.localPosition = new Vector3(0, .12f, -.08f);
             var renderer = image.AddComponent<SpriteRenderer>(); renderer.sprite = sprite;
             renderer.maskInteraction = SpriteMaskInteraction.None;
-            image.transform.localScale = Vector3.one * (Math.Min(cellWidth * .7f, cellHeight * .7f) / Math.Max(sprite.bounds.size.x, sprite.bounds.size.y));
+            image.transform.localScale = Vector3.one * (Math.Min(cellWidth * .85f, cellHeight * .9f) / Math.Max(sprite.bounds.size.x, sprite.bounds.size.y));
             Widget(page, NebulaAPI.GUI.RawText(GUIAlignment.Center, new TextAttribute(Text(cellWidth - .2f, .28f)) { FontSize = new(1.6f, 1.3f, 1.6f) },
                 (option.Id == equipped ? "✓ " : option.Id == page.Draft ? "● " : "") + HeroCostumeCatalog.Name(option)), x, y - cellHeight * .33f, cellWidth, .28f);
         }
@@ -137,7 +139,9 @@ internal static class HeroCostumeWardrobePage
         // Keep the native preview scale; it already matches this wardrobe's player art.
         preview.transform.localScale = page.Menu.PreviewArea.transform.lossyScale;
         preview.gameObject.SetActive(true);
-        preview.UpdateFromDataManager(PlayerMaterial.MaskType.None);
+        // The clone already has the native wardrobe color. Do not start another
+        // asynchronous load of the player's ordinary skin, hat and pet here.
+        preview.SetHatAndVisorMaskType(PlayerMaterial.MaskType.None);
         int color = preview.ColorId;
         preview.SetSkin(CosmeticsLayer.EMPTY_SKIN_ID, color); preview.SetVisor(CosmeticsLayer.EMPTY_VISOR_ID, color);
         if (selected.PreviewHatProductId is string product && MoreCosmic.AllHats.TryGetValue(product, out var hat)) preview.SetHat(hat.MyHat, color);
@@ -169,9 +173,16 @@ internal static class HeroCostumeWardrobePage
         foreach (var key in pages.Where(p => p.Value.Menu == null).Select(p => p.Key).ToArray()) pages.Remove(key);
         if (!pages.TryGetValue(__instance.GetInstanceID(), out var page)) return;
         if (!HeroCostumeWardrobe.CanConfigure) { Leave(__instance); return; }
+        // Vanilla Update reactivates the shared preview and equip controls. Keep
+        // them hidden while this page owns the content area; restore only on Leave.
+        foreach (var hidden in page.Hidden) if (hidden.obj != null && hidden.obj.activeSelf) hidden.obj.SetActive(false);
+        foreach (var frame in page.Frames) if (frame.renderer != null) frame.renderer.enabled = false;
+        if (page.Frame != null) page.Frame.enabled = true;
         // MoreCosmic can refresh body visibility after setting a full-body hat.
         var preview = page.Preview;
-        if (preview == null || Artwork(HeroCostumeCatalog.Resolve(page.Kind, page.Draft)) == null) return;
+        if (preview == null) return;
+        if (preview.cosmetics.currentPet != null) preview.cosmetics.currentPet.gameObject.SetActive(false);
+        if (Artwork(HeroCostumeCatalog.Resolve(page.Kind, page.Draft)) == null) return;
         foreach (var body in preview.cosmetics.bodySprites) body.BodySprite.forceRenderingOff = true;
         foreach (var hand in preview.Hands) if (hand != null) hand.forceRenderingOff = true;
         foreach (var body in preview.OtherBodySprites) if (body != null) body.forceRenderingOff = true;

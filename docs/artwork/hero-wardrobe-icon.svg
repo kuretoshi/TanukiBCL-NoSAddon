@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Wardrobe-only original artwork. Detached hands; no connected arms. -->
+  <path fill="#143baf" stroke="#101115" stroke-width="36" stroke-linejoin="round" d="M 333 386 C 274 386 273 432 273 476 L 273 688 C 273 735 295 756 346 756 L 412 756 L 412 386 Z"/>
+  <path fill="#ef3040" stroke="#101115" stroke-width="36" stroke-linejoin="round" d="M 424 463 C 333 509 294 618 240 698 C 191 771 144 807 89 831 C 205 879 305 840 358 820 C 413 799 445 747 469 689 L 511 486 Z"/>
+  <path fill="#af1737" stroke="none" d="M 388 541 C 360 651 332 749 237 808 C 297 807 357 777 383 743 L 450 558 Z"/>
+  <path fill="#1760fb" stroke="#101115" stroke-width="36" stroke-linejoin="round" d="M 371 380 C 371 224 422 132 558 132 C 691 132 747 223 747 365 L 747 825 C 747 878 725 909 677 909 L 632 909 C 603 909 592 893 592 865 L 592 782 L 533 782 L 533 865 C 533 895 519 916 484 916 L 432 916 C 390 916 371 885 371 845 Z"/>
+  <path fill="#103ec7" stroke="none" d="M 405 369 C 407 247 442 192 493 165 C 408 189 389 274 389 382 L 389 845 C 389 878 402 898 431 898 L 479 898 C 495 898 509 886 513 868 L 462 868 C 426 868 416 850 416 821 Z"/>
+  <path fill="#a8edf7" stroke="#101115" stroke-width="36" stroke-linejoin="round" d="M 530 294 C 589 267 695 268 747 300 C 782 321 793 352 789 393 C 785 447 737 475 663 477 C 589 479 533 455 515 419 C 496 380 498 323 530 294 Z"/>
+  <path fill="#4babc5" stroke="none" d="M 527 381 C 548 429 608 441 666 440 C 728 439 764 418 771 385 C 771 430 731 458 662 459 C 597 461 547 441 532 410 Z"/>
+  <path fill="#e5fbff" stroke="none" d="M 575 303 C 617 286 688 289 721 307 C 750 323 746 342 718 345 C 679 348 624 329 591 330 C 568 330 558 315 575 303 Z"/>
+  <path fill="#ffd537" stroke="#101115" stroke-width="24" stroke-linejoin="round" d="M 579 531 L 649 567 L 579 635 L 510 567 Z"/>
+  <path fill="#fff189" stroke="none" d="M 579 544 L 624 568 L 558 568 Z"/>
+  <path fill="#ffd537" stroke="#101115" stroke-width="26" stroke-linejoin="round" d="M 373 699 C 467 725 643 731 746 697 L 746 751 C 635 785 481 778 373 753 Z"/>
+  <ellipse fill="#ffda3a" stroke="#101115" stroke-width="24" cx="569" cy="742" rx="34" ry="43"/>
+  <ellipse fill="#ffda3a" stroke="#101115" stroke-width="24" cx="405" cy="487" rx="27" ry="32"/>
+  <!-- Separate floating left fist. -->
+  <path fill="#1760fb" stroke="#101115" stroke-width="36" stroke-linejoin="round" transform="translate(0 -150)" d="M 109 419 C 100 386 112 362 135 360 C 145 330 171 324 191 343 C 216 337 240 354 239 378 C 266 398 267 432 245 458 C 226 483 188 496 159 478 C 133 479 113 455 109 419 Z"/>
+  <path fill="none" stroke="#101115" stroke-width="22" stroke-linecap="round" transform="translate(0 -150)" d="M 139 399 C 157 389 176 397 180 416 M 183 369 L 191 388"/>
+  <!-- Separate raised right fist, with transparent gap beside the visor. -->
+  <path fill="#1760fb" stroke="#101115" stroke-width="36" stroke-linejoin="round" d="M 855 254 C 832 233 835 204 858 190 C 861 163 887 151 909 168 C 933 155 961 171 960 195 C 983 209 989 240 970 262 C 977 291 955 315 927 310 C 904 330 873 317 869 294 C 851 290 845 270 855 254 Z"/>
+  <path fill="none" stroke="#101115" stroke-width="22" stroke-linecap="round" d="M 859 225 C 877 213 897 222 901 240 M 914 190 L 921 212"/>
+</svg>

@@ -31,14 +31,15 @@ public static class VoiceRoleIcons
     public static Sprite LimitSpeechSprite => Get(2);
     public static Sprite SuperHeroSprite => Get(4);
     public static Sprite EvilHeroSprite => Get(5);
+    public static Sprite HeroWardrobeSprite => Get(15);
     private static readonly string[] Names = { "Bibiri", "Talkative", "LimitSpeech", "NGWord", "SuperHero", "EvilHero",
         "Interviewer", "VoiceJamminger", "VoiceStone", "DyingVoiceMessage",
-        "MegaphoneLaser", "PortableMegaphone", "WallEar", "ParrotTrainer", "Sonarman" };
+        "MegaphoneLaser", "PortableMegaphone", "WallEar", "ParrotTrainer", "Sonarman", "HeroWardrobe" };
     private static readonly Sprite?[] Cache = new Sprite?[Names.Length];
     private static readonly float[] CanvasWidths = {
         256f / 175f, 256f / 175f, 256f / 175f, 256f / 175f, 256f / 175f, 256f / 175f,
         256f / 200f, 128f / 85f, 96f / 75f, 256f / 200f,
-        256f / 175f, 256f / 175f, 1f, 1f, 256f / 175f
+        256f / 175f, 256f / 175f, 1f, 1f, 256f / 175f, 256f / 175f
     };
 
     private static Sprite Get(int index)

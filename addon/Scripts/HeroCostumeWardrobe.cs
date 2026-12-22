@@ -77,7 +77,7 @@ public static class HeroCostumeWardrobe
         art.layer = icon.layer;
         art.transform.SetParent(frame.transform, false);
         var picture = art.AddComponent<SpriteRenderer>();
-        picture.sprite = VoiceRoleIcons.SuperHeroSprite;
+        picture.sprite = VoiceRoleIcons.HeroWardrobeSprite;
         picture.sortingLayerID = frame.sortingLayerID;
         picture.sortingOrder = frame.sortingOrder + 1;
         picture.maskInteraction = frame.maskInteraction;
