@@ -20,11 +20,25 @@ public static class HeroCostumeWardrobe
     private static readonly StringDataEntry Super = new("super", Preferences, HeroCostumeCatalog.DefaultSuper);
     private static readonly StringDataEntry Evil = new("evil", Preferences, HeroCostumeCatalog.DefaultEvil);
 
+    private static readonly StringDataEntry SuperHat = new("superHat", Preferences, HeroCostumeCatalog.DefaultId(HeroKind.Super, HeroCostumeSlot.Hat));
+    private static readonly StringDataEntry EvilHat = new("evilHat", Preferences, HeroCostumeCatalog.DefaultId(HeroKind.Evil, HeroCostumeSlot.Hat));
+    private static readonly StringDataEntry SuperVisor = new("superVisor", Preferences, HeroCostumeCatalog.DefaultId(HeroKind.Super, HeroCostumeSlot.Visor));
+    private static readonly StringDataEntry EvilVisor = new("evilVisor", Preferences, HeroCostumeCatalog.DefaultId(HeroKind.Evil, HeroCostumeSlot.Visor));
+    private static readonly HeroCostumeSlot[] Slots = { HeroCostumeSlot.Skin, HeroCostumeSlot.Hat, HeroCostumeSlot.Visor };
+    private static StringDataEntry Entry(HeroKind kind, HeroCostumeSlot slot) => slot switch
+    {
+        HeroCostumeSlot.Hat => kind == HeroKind.Super ? SuperHat : EvilHat,
+        HeroCostumeSlot.Visor => kind == HeroKind.Super ? SuperVisor : EvilVisor,
+        _ => kind == HeroKind.Super ? Super : Evil
+    };
     // The same wardrobe prefab also opens from the title screen, before joining a room.
     internal static bool CanConfigure => AmongUsClient.Instance == null || AmongUsClient.Instance.GameState != InnerNet.InnerNetClient.GameStates.Started;
     internal static string T(string key) => NebulaAPI.Language.Translate("tanuki.heroCostume." + key);
     internal static string Role(HeroKind kind) => NebulaAPI.Language.Translate("role." + (kind == HeroKind.Super ? "tanukiSuperHero" : "tanukiEvilHero") + ".name");
-    public static string SelectedId(HeroKind kind) => HeroCostumeCatalog.Resolve(kind, (kind == HeroKind.Super ? Super : Evil).Value).Id;
+    public static string SelectedId(HeroKind kind) => SelectedId(kind, HeroCostumeSlot.Skin);
+    public static string SelectedId(HeroKind kind, HeroCostumeSlot slot) => HeroCostumeCatalog.Resolve(kind, slot, Entry(kind, slot).Value).Id;
+    public static HeroCostumeSelection Selected(HeroKind kind) => new(SelectedId(kind), SelectedId(kind, HeroCostumeSlot.Hat), SelectedId(kind, HeroCostumeSlot.Visor));
+    internal static string SlotName(HeroCostumeSlot slot) => T(slot switch { HeroCostumeSlot.Hat => "hat", HeroCostumeSlot.Visor => "visor", _ => "skin" });
     internal static TextAttribute Attribute(float width = 5.6f, float height = .35f) => new(NebulaAPI.GUI.GetAttribute(AttributeAsset.OverlayBold))
     { Font = NebulaAPI.GUI.GetFont(FontAsset.Gothic), Size = new(width, height), Wrapping = false, Alignment = Virial.Text.TextAlignment.Center, FontSize = new(2.3f, 2.0f, 2.3f) };
     public static void Preprocess(NebulaPreprocessor preprocessor)
@@ -115,8 +129,12 @@ public static class HeroCostumeWardrobe
     internal static void Equip(HeroKind kind, string id)
     {
         if (!CanConfigure) return;
-        var valid = HeroCostumeCatalog.Resolve(kind, id);
-        (kind == HeroKind.Super ? Super : Evil).SetValueWithoutSave(valid.Id);
+        Equip(kind, Selected(kind).With(HeroCostumeSlot.Skin, id));
+    }
+    internal static void Equip(HeroKind kind, HeroCostumeSelection selection)
+    {
+        if (!CanConfigure) return;
+        foreach (var slot in Slots) Entry(kind, slot).SetValueWithoutSave(HeroCostumeCatalog.Resolve(kind, slot, selection.Id(slot)).Id);
         Preferences.TrySave();
     }
     internal static void BindButtons(GameObject root)

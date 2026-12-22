@@ -1,6 +1,11 @@
 public sealed class PlayerControl { }
 namespace TanukiBCL.Roles
 {
+    internal sealed class HeroCostumeOverlay : IHeroTransformationCostume
+    {
+        internal HeroCostumeOverlay(PlayerControl p,HeroCostumeSlot s,HeroSpritePart part) { }
+        public void Update() { } public void LateUpdate() { } public void Dispose() { }
+    }
     public sealed class HeroCostume : IHeroTransformationCostume
     {
         public static HeroKind LastKind; public static string? Product; public bool Disposed;
@@ -25,3 +30,5 @@ namespace Virial
         public sealed class Logger { public void Error(string message) { } }
     }
 }
+
+namespace UnityEngine { public class Sprite { } }

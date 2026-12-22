@@ -26,6 +26,9 @@ public sealed class HeroVisual : IDisposable
     private readonly float started;
 
     public HeroVisual(Player player, HeroKind kind, string? costumeId = null)
+        : this(player, kind, HeroCostumeSelection.Default(kind).With(HeroCostumeSlot.Skin, costumeId ?? HeroCostumeCatalog.DefaultId(kind))) { }
+    public static HeroVisual WithParts(Player player, HeroKind kind, HeroCostumeSelection selection) => new(player, kind, selection);
+    private HeroVisual(Player player, HeroKind kind, HeroCostumeSelection selection)
     {
         this.kind = kind; this.player = player; started = Time.unscaledTime;
         var local = PlayerControl.LocalPlayer;
@@ -34,7 +37,7 @@ public sealed class HeroVisual : IDisposable
         body = vanilla?.cosmetics?.currentBodySprite?.BodySprite;
         NebulaAPI.Logging.NebulaLogger("TanukiHero").Message($"Preparing {kind} costume for player {player.PlayerId}: body={body != null}");
         if (body == null) throw new InvalidOperationException("Hero player body is unavailable.");
-        costume = HeroCostumeCatalog.Create(vanilla!, kind, costumeId);
+        costume = HeroCostumeCatalog.CreateAppearance(vanilla!, kind, selection);
         root = new GameObject("TanukiHeroTransformation");
         root.layer = body.gameObject.layer;
         root.transform.SetParent(body.transform, false);

@@ -44,3 +44,55 @@ Console.WriteLine("PASS wardrobe header: pet adjacency, original endpoints, exte
 Check(HeroCostumeCatalog.Resolve(HeroKind.Super,null).PreviewHatProductId==CosmicHat.IdToProductId("TanukiBCL_SuperHero"),"Default super preview uses existing costume");
 Check(HeroCostumeCatalog.Resolve(HeroKind.Evil,null).PreviewHatProductId==CosmicHat.IdToProductId("TanukiBCL_EvilHero"),"Default evil preview uses existing costume");
 Check(HeroCostumeCatalog.Resolve(HeroKind.Super,"example:blue").PreviewHatProductId==null,"Existing factory-only registrations stay compatible");
+
+var originalChoice = HeroCostumeSelection.Default(HeroKind.Super);
+var draft = originalChoice.With(HeroCostumeSlot.Hat, "parts:cap").With(HeroCostumeSlot.Visor, "parts:glass");
+Check(originalChoice.Hat==HeroCostumeCatalog.DefaultId(HeroKind.Super,HeroCostumeSlot.Hat),"Preview cannot mutate saved/armed selections");
+Check(draft.Skin==originalChoice.Skin && draft.Hat=="parts:cap" && draft.Visor=="parts:glass","Editing one slot preserves both others");
+Check(!draft.SameAs(originalChoice),"Unsaved parts remain distinct from equipped appearance");
+Check(HeroCostumeSelection.Default(HeroKind.Evil).Hat!=originalChoice.Hat,"Preferences are isolated by hero kind");
+foreach(var slot in new[]{HeroCostumeSlot.Hat,HeroCostumeSlot.Skin,HeroCostumeSlot.Visor})
+{
+    Check(HeroCostumeCatalog.For(HeroKind.Super,slot)[0].Id==HeroCostumeCatalog.DefaultId(HeroKind.Super,slot),"Every slot lists its own default first");
+    Check(HeroCostumeCatalog.Resolve(HeroKind.Super,slot,"absent:pack").Id==HeroCostumeCatalog.DefaultId(HeroKind.Super,slot),"Missing pack falls back within the slot");
+}
+var lifecycle=new List<string>();
+Check(HeroCostumeCatalog.RegisterPart(HeroKind.Super,HeroCostumeSlot.Skin,"parts:skin","Skin",p=>new RecordingCostume(lifecycle,"skin")),"Dedicated skin factory registered");
+Check(HeroCostumeCatalog.RegisterPart(HeroKind.Super,HeroCostumeSlot.Hat,"parts:cap","Cap",p=>new RecordingCostume(lifecycle,"hat")),"Dedicated hat factory registered");
+Check(HeroCostumeCatalog.RegisterPart(HeroKind.Super,HeroCostumeSlot.Visor,"parts:glass","Glass",p=>new RecordingCostume(lifecycle,"visor",true)),"Dedicated visor factory registered");
+Check(!HeroCostumeCatalog.For(HeroKind.Super).Any(e=>e.Id=="parts:cap"),"Legacy full-body list cannot include accessories");
+Check(HeroCostumeCatalog.For(HeroKind.Super,HeroCostumeSlot.Hat).All(e=>e.Slot==HeroCostumeSlot.Hat && e.Kind==HeroKind.Super),"Slot list contains dedicated same-role items only");
+Check(HeroCostumeCatalog.Resolve(HeroKind.Super,HeroCostumeSlot.Visor,"parts:cap").Id==HeroCostumeCatalog.DefaultId(HeroKind.Super,HeroCostumeSlot.Visor),"Hat cannot be assigned as visor");
+Check(HeroCostumeCatalog.Resolve(HeroKind.Evil,HeroCostumeSlot.Hat,"parts:cap").Id==HeroCostumeCatalog.DefaultId(HeroKind.Evil,HeroCostumeSlot.Hat),"Other hero's parts cannot leak into selection");
+var armed = HeroCostumeSelection.FromWire(HeroKind.Super,"parts:skin","parts:cap","parts:glass");
+var changed = armed.With(HeroCostumeSlot.Hat, originalChoice.Hat);
+Check(armed.Hat=="parts:cap" && changed.Hat!=armed.Hat,"Changing wardrobe later does not replace the armed request snapshot");
+var costume = HeroCostumeCatalog.CreateAppearance(player,HeroKind.Super,armed);
+costume.Update();costume.LateUpdate();costume.Dispose();costume.Dispose();costume.Update();
+Check(lifecycle.SequenceEqual(new[]{"skin:create","hat:create","visor:create","skin:update","hat:update","visor:update","skin:late","hat:late","visor:late","visor:dispose","hat:dispose","skin:dispose"}),"Composite creates base first, applies each slot, restores in reverse even if a part cleanup throws, and disposes once");
+Check(HeroCostumeCatalog.RegisterPart(HeroKind.Super,HeroCostumeSlot.Visor,"parts:broken","Broken",p=>throw new InvalidOperationException()),"Accessory failure registered for isolation test");
+lifecycle.Clear();
+using(var fallback=HeroCostumeCatalog.CreateAppearance(player,HeroKind.Super,new("parts:skin","parts:cap","parts:broken"))) fallback.LateUpdate();
+Check(lifecycle.SequenceEqual(new[]{"skin:create","hat:create","skin:late","hat:late","hat:dispose","skin:dispose"}),"Broken visor falls back without removing skin/hat or preventing restoration");
+var safeWire = HeroCostumeSelection.FromWire(HeroKind.Super,"<bad>","unknown:hat",new string('x',97));
+Check(safeWire.Skin==originalChoice.Skin && safeWire.Hat=="unknown:hat" && safeWire.Visor==originalChoice.Visor,"Invalid wire IDs default independently; valid unknown pack ID stays intact for recipient resolution");
+Check(!HeroCostumeCatalog.RegisterPart(HeroKind.Super,(HeroCostumeSlot)77,"parts:invalid","Bad",p=>new RecordingCostume(lifecycle,"bad")),"Invalid slot rejected");
+int loads=0;
+Check(HeroCostumeCatalog.RegisterSpritePart(HeroKind.Super,HeroCostumeSlot.Hat,"parts:sprite","Sprite",()=>{loads++;return new UnityEngine.Sprite();},.1f,.5f),"Dedicated sprite accessory registration available");
+HeroCostumeCatalog.For(HeroKind.Super,HeroCostumeSlot.Hat);HeroCostumeCatalog.For(HeroKind.Super,HeroCostumeSlot.Hat);
+Check(loads==1,"Accessory sprite is cached, not regenerated during preview/update checks");
+Check(!HeroCostumeCatalog.RegisterSpritePart(HeroKind.Super,HeroCostumeSlot.Hat,"parts:nan","Bad",()=>new UnityEngine.Sprite(),float.NaN,0),"Nonfinite accessory placement rejected");
+Check(!HeroCostumeCatalog.RegisterSpritePart(HeroKind.Super,HeroCostumeSlot.Skin,"parts:not-skin","Bad",()=>new UnityEngine.Sprite(),0,0),"Overlay shortcut cannot impersonate a full-body skin");
+bool available=true;
+Check(HeroCostumeCatalog.RegisterPart(HeroKind.Super,HeroCostumeSlot.Hat,"parts:optional","Optional",p=>new RecordingCostume(lifecycle,"optional"),()=>available),"Optional part registered");
+available=false;
+Check(HeroCostumeCatalog.Resolve(HeroKind.Super,HeroCostumeSlot.Hat,"parts:optional").Id==originalChoice.Hat && HeroCostumeCatalog.Resolve(HeroKind.Super,armed.Skin).Id==armed.Skin,"Removing one accessory pack preserves other slots");
+Console.WriteLine("PASS hero parts: independent slots/roles, immutable draft and RPC snapshots, legacy skin compatibility, dedicated catalog, sprite registration, missing/broken pack fallback and reverse cleanup.");
+
+sealed class RecordingCostume : IHeroTransformationCostume
+{
+    readonly List<string> events;readonly string name;readonly bool throwDispose;
+    public RecordingCostume(List<string> events,string name,bool throwDispose=false){this.events=events;this.name=name;this.throwDispose=throwDispose;events.Add(name+":create");}
+    public void Update()=>events.Add(name+":update");public void LateUpdate()=>events.Add(name+":late");
+    public void Dispose(){events.Add(name+":dispose");if(throwDispose)throw new InvalidOperationException("Cleanup test");}
+}

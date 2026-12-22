@@ -20,14 +20,16 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
 {
     private static readonly RemoteProcess<(Player player, int sequence)> TransformRpc = new("TanukiHeroTransformV1",
         (message, _) => message.player.Role.GetAbility<HeroAbility>()?.Transform(message.sequence));
-    private static readonly RemoteProcess<(Player player, int sequence, string word, string reading, string costume)> ArmRpc = new("TanukiHeroSpeechArmV3",
+    private static readonly RemoteProcess<(Player player, int sequence, string word, string reading, string costume)> LegacyArmRpc = new("TanukiHeroSpeechArmV3",
         (message, _) => message.player.Role.GetAbility<HeroAbility>()?.BeginWait(message.sequence, message.word, message.reading, message.costume));
+    private static readonly RemoteProcess<(Player player, int sequence, string word, string reading, string skin, string hat, string visor)> ArmRpc = new("TanukiHeroSpeechArmV4",
+        (message, _) => message.player.Role.GetAbility<HeroAbility>()?.BeginWait(message.sequence, message.word, message.reading, message.skin, message.hat, message.visor));
     private static int nextSequence;
     public static void EnsureRpcRegistered() { }
     private readonly HeroKind kind;
     private readonly HeroRoleSettings settings;
     private string[] speechWords = new[] { "変身" };
-    private string armedCostume = "";
+    private HeroCostumeSelection armedCostume = null!;
     private readonly HeroTransformState state = new();
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private HeroVisual? visual;
@@ -50,7 +52,7 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
 
     public HeroAbility(Player player, HeroKind kind, HeroRoleSettings settings) : base(player)
     {
-        this.kind = kind; this.settings = settings;
+        this.kind = kind; this.settings = settings; armedCostume = HeroCostumeSelection.Default(kind);
         if (!AmOwner) return;
         var icon = kind == HeroKind.Super ? HeroVisual.SuperTransformIcon : HeroVisual.EvilTransformIcon;
         transformButton = NebulaAPI.Modules.AbilityButton(this, player, VirtualKeyInput.FixedAbility, settings.Cooldown,
@@ -72,9 +74,10 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
     {
         if (!Eligible || !MyPlayer.CanMove || !HeroSpeechHost.ReadyFor(MyPlayer.PlayerId) || state.Waiting || state.Active) return;
         var words = HeroPhraseSettings.WordsFor(kind);
-        ArmRpc.Invoke((MyPlayer, ++nextSequence, words[0], words.Length > 1 ? words[1] : "", HeroCostumeWardrobe.SelectedId(kind)));
+        var appearance = HeroCostumeWardrobe.Selected(kind);
+        ArmRpc.Invoke((MyPlayer, ++nextSequence, words[0], words.Length > 1 ? words[1] : "", appearance.Skin, appearance.Hat, appearance.Visor));
     }
-    private void BeginWait(int sequence, string word, string reading, string costumeId)
+    private void BeginWait(int sequence, string word, string reading, string costumeId, string hatId = "", string visorId = "")
     {
         if (!Eligible || sequence <= armedSequence) return;
         if (!HeroTransformPhrase.TryCreate(word, reading, out var words)) return;
@@ -82,7 +85,7 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
         speechWords = words;
         // Capture the owner's choice with this request. A host recognising Web/mobile
         // speech must never substitute the host's own wardrobe preference.
-        armedCostume = HeroCostumeCatalog.ValidId(costumeId) ? costumeId : HeroCostumeCatalog.DefaultId(kind);
+        armedCostume = HeroCostumeSelection.FromWire(kind, costumeId, hatId, visorId);
         armedSequence = sequence;
         speechExpiry = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + (long)(state.Duration * 1000);
         if (AmOwner)
@@ -108,7 +111,7 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
             MyPlayer.GainAttribute(PlayerAttributes.HiddenName, (float)state.Duration, false, 0, HiddenNameTag);
         }
         visual?.Dispose();
-        try { visual = new HeroVisual(MyPlayer, kind, armedCostume); }
+        try { visual = HeroVisual.WithParts(MyPlayer, kind, armedCostume); }
         catch (Exception ex)
         {
             NebulaAPI.Logging.NebulaLogger("TanukiHero").Error(ex.ToString());

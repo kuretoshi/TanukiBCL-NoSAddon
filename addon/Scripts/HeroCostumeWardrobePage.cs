@@ -20,7 +20,8 @@ internal static class HeroCostumeWardrobePage
         internal SpriteRenderer Frame = null!;
         internal UnityEngine.Color FrameColor;
         internal HeroKind Kind = HeroKind.Super;
-        internal string Draft = "";
+        internal HeroCostumeSelection Draft = null!;
+        internal HeroCostumeSlot Slot = HeroCostumeSlot.Skin;
         internal int Index;
         internal float Width, Height;
         internal PoolablePlayer? Preview;
@@ -38,7 +39,7 @@ internal static class HeroCostumeWardrobePage
         Leave(menu);
         var camera = Camera.main;
         if (camera == null || menu.PreviewArea == null) return;
-        var page = new Page { Menu = menu, Frame = frame, FrameColor = frame.color, Draft = HeroCostumeWardrobe.SelectedId(HeroKind.Super) };
+        var page = new Page { Menu = menu, Frame = frame, FrameColor = frame.color, Draft = HeroCostumeWardrobe.Selected(HeroKind.Super) };
         pages[menu.GetInstanceID()] = page;
         page.Navigation = menu.ControllerSelectable.ToArray();
         // Snapshot active flags before hiding native tabs and their shared preview.
@@ -65,7 +66,7 @@ internal static class HeroCostumeWardrobePage
         var parentScale = menu.transform.lossyScale;
         page.Root.transform.localScale = new Vector3(1 / parentScale.x, 1 / parentScale.y, 1 / parentScale.z);
         Draw(page);
-        NebulaAPI.Logging.NebulaLogger("TanukiHeroWardrobe").Message("Opened embedded costume page; width=" + page.Width + "; height=" + page.Height);
+        NebulaAPI.Logging.NebulaLogger("TanukiHeroWardrobe").Message("Opened dedicated hero parts page (Hat/Skin/Visor); width=" + page.Width + "; height=" + page.Height);
     }
     private static TextAttribute Text(float width, float height = .4f, bool wrap = false) => new(HeroCostumeWardrobe.Attribute(width, height))
     { IsFlexible = false, Wrapping = wrap };
@@ -76,8 +77,11 @@ internal static class HeroCostumeWardrobePage
         screen.SetWidget(widget, new Virial.Compat.Vector2(.5f, .5f), out _);
         return screen;
     }
-    private static Sprite? Artwork(HeroCostumeOption option) => option.PreviewHatProductId is string id && MoreCosmic.AllHats.TryGetValue(id, out var hat)
-        ? hat.Main?.GetSprite(0) : null;
+    private static Sprite? Artwork(HeroCostumeOption option)
+    {
+        try { return option.SpritePart?.Sprite ?? (option.PreviewHatProductId is string id && MoreCosmic.AllHats.TryGetValue(id, out var hat) ? hat.Main?.GetSprite(0) : null); }
+        catch { return null; }
+    }
     private static void Draw(Page page)
     {
         try { DrawContent(page); }
@@ -100,42 +104,52 @@ internal static class HeroCostumeWardrobePage
             RoleButton(HeroKind.Super), RoleButton(HeroKind.Evil)), leftX, h * .5f - 1f, leftWidth, .45f);
         GUIWidget RoleButton(HeroKind kind) => NebulaAPI.GUI.RawButton(GUIAlignment.Center, Text(leftWidth * .45f, .35f),
             (page.Kind == kind ? "● " : "") + HeroCostumeWardrobe.Role(kind), _ => {
-                page.Kind = kind; page.Draft = HeroCostumeWardrobe.SelectedId(kind); page.Index = 0; Draw(page);
+                page.Kind = kind; page.Draft = HeroCostumeWardrobe.Selected(kind); page.Index = 0; Draw(page);
             }, margin: .04f);
-        var options = HeroCostumeCatalog.For(page.Kind);
+        GUIWidget SlotButton(HeroCostumeSlot slot) => NebulaAPI.GUI.RawButton(GUIAlignment.Center, Text(leftWidth * .29f, .32f),
+            (page.Slot == slot ? "● " : "") + HeroCostumeWardrobe.SlotName(slot), _ => { page.Slot = slot; page.Index = 0; Draw(page); }, margin: .04f);
+        Widget(page, NebulaAPI.GUI.HorizontalHolder(GUIAlignment.Center, SlotButton(HeroCostumeSlot.Hat), SlotButton(HeroCostumeSlot.Skin), SlotButton(HeroCostumeSlot.Visor)),
+            leftX, h * .5f - 1.5f, leftWidth, .42f);
+        var options = HeroCostumeCatalog.For(page.Kind, page.Slot);
         int count = Math.Max(1, (options.Length + PerPage - 1) / PerPage);
         page.Index = Math.Clamp(page.Index, 0, count - 1);
-        float cellWidth = leftWidth / Columns, cellHeight = Math.Min(1.45f, (h - 2.4f) / Rows);
+        float cellWidth = leftWidth / Columns, cellHeight = Math.Max(.45f, Math.Min(1.25f, (h - 3f) / Rows));
         // Start below the bottom of the role buttons, not at a fixed row center.
-        float gridTop = h * .5f - 1.5f;
-        string equipped = HeroCostumeWardrobe.SelectedId(page.Kind);
+        float gridTop = h * .5f - 2f;
+        var equipped = HeroCostumeWardrobe.Selected(page.Kind);
         for (int i = 0; i < Math.Min(PerPage, options.Length - page.Index * PerPage); i++)
         {
             var option = options[page.Index * PerPage + i];
             float x = leftX + (i % Columns - 1) * cellWidth, y = gridTop - (i / Columns + .5f) * cellHeight;
             var cell = Widget(page, NebulaAPI.GUI.RawButton(GUIAlignment.Center, Text(cellWidth - .2f, cellHeight - .16f), "", _ => {
-                page.Draft = option.Id; Draw(page);
+                page.Draft = page.Draft.With(page.Slot, option.Id); Draw(page);
             }, margin: .03f), x, y, cellWidth, cellHeight);
-            var sprite = Artwork(option) ?? (page.Kind == HeroKind.Super ? VoiceRoleIcons.SuperHeroSprite : VoiceRoleIcons.EvilHeroSprite);
-            var image = new GameObject("CostumeThumbnail"); image.layer = page.Root.layer; image.transform.SetParent(cell.transform, false);
-            image.transform.localPosition = new Vector3(0, .12f, -.08f);
-            var renderer = image.AddComponent<SpriteRenderer>(); renderer.sprite = sprite;
-            renderer.maskInteraction = SpriteMaskInteraction.None;
-            image.transform.localScale = Vector3.one * (Math.Min(cellWidth * .85f, cellHeight * .9f) / Math.Max(sprite.bounds.size.x, sprite.bounds.size.y));
+            var sprite = Artwork(option);
+            if (sprite != null)
+            {
+                var image = new GameObject("CostumeThumbnail"); image.layer = page.Root.layer; image.transform.SetParent(cell.transform, false);
+                image.transform.localPosition = new Vector3(0, .1f, -.08f);
+                var renderer = image.AddComponent<SpriteRenderer>(); renderer.sprite = sprite;
+                renderer.maskInteraction = SpriteMaskInteraction.None;
+                image.transform.localScale = Vector3.one * (Math.Min(cellWidth * .85f, cellHeight * .7f) / Math.Max(sprite.bounds.size.x, sprite.bounds.size.y));
+            }
+            else Widget(page, NebulaAPI.GUI.RawText(GUIAlignment.Center, Text(cellWidth - .2f, .3f), "—"), x, y + .1f, cellWidth, .3f);
             Widget(page, NebulaAPI.GUI.RawText(GUIAlignment.Center, new TextAttribute(Text(cellWidth - .2f, .28f)) { FontSize = new(1.6f, 1.3f, 1.6f) },
-                (option.Id == equipped ? "✓ " : option.Id == page.Draft ? "● " : "") + HeroCostumeCatalog.Name(option)), x, y - cellHeight * .33f, cellWidth, .28f);
+                (option.Id == equipped.Id(page.Slot) ? "✓ " : option.Id == page.Draft.Id(page.Slot) ? "● " : "") + HeroCostumeCatalog.Name(option)), x, y - cellHeight * .33f, cellWidth, .28f);
         }
         if (count > 1)
             Widget(page, NebulaAPI.GUI.HorizontalHolder(GUIAlignment.Center,
                 NebulaAPI.GUI.RawButton(GUIAlignment.Center, Text(.7f), "←", _ => { page.Index = (page.Index + count - 1) % count; Draw(page); }),
                 NebulaAPI.GUI.RawText(GUIAlignment.Center, Text(1f), (page.Index + 1) + " / " + count),
-                NebulaAPI.GUI.RawButton(GUIAlignment.Center, Text(.7f), "→", _ => { page.Index = (page.Index + 1) % count; Draw(page); })), leftX, -h * .5f + .45f, leftWidth, .5f);
-        var selected = HeroCostumeCatalog.Resolve(page.Kind, page.Draft);
+                NebulaAPI.GUI.RawButton(GUIAlignment.Center, Text(.7f), "→", _ => { page.Index = (page.Index + 1) % count; Draw(page); })), leftX, -h * .5f + .55f, leftWidth, .5f);
+        Widget(page, NebulaAPI.GUI.RawText(GUIAlignment.Center, new TextAttribute(Text(leftWidth, .3f)) { FontSize = new(1.5f, 1.3f, 1.5f) }, T("dedicatedHint")),
+            leftX, -h * .5f + .15f, leftWidth, .3f);
+        var selected = HeroCostumeCatalog.Resolve(page.Kind, HeroCostumeSlot.Skin, page.Draft.Skin);
         var preview = UnityEngine.Object.Instantiate(page.Menu.PreviewArea, page.Content.transform);
         page.Preview = preview;
         preview.gameObject.name = "HeroCostumePreview";
         foreach (var anchor in preview.GetComponentsInChildren<AspectPosition>(true)) anchor.enabled = false;
-        preview.transform.localPosition = new Vector3(rightX, .0f, -.3f);
+        preview.transform.localPosition = new Vector3(rightX, .3f, -.3f);
         // Keep the native preview scale; it already matches this wardrobe's player art.
         preview.transform.localScale = page.Menu.PreviewArea.transform.lossyScale;
         preview.gameObject.SetActive(true);
@@ -148,8 +162,25 @@ internal static class HeroCostumeWardrobePage
         else preview.SetHat(CosmeticsLayer.EMPTY_HAT_ID, color);
         if (preview.cosmetics.currentPet != null) preview.cosmetics.currentPet.gameObject.SetActive(false);
         if (preview.cosmetics.nameTextContainer != null) preview.cosmetics.nameTextContainer.SetActive(false);
-        Widget(page, NebulaAPI.GUI.RawText(GUIAlignment.Center, new TextAttribute(Text(w * .38f, .65f, true)) { FontSize = new(2.8f, 2.4f, 2.8f) }, HeroCostumeCatalog.Name(selected)), rightX, -h * .5f + 1.2f, w * .4f, .65f);
-        Widget(page, NebulaAPI.GUI.RawButton(GUIAlignment.Center, Text(w * .26f, .5f), selected.Id == equipped ? T("equipped") : T("equip"), _ => {
+        foreach (var slot in new[] { HeroCostumeSlot.Hat, HeroCostumeSlot.Visor })
+        {
+            var accessory = HeroCostumeCatalog.Resolve(page.Kind, slot, page.Draft.Id(slot));
+            if (accessory.SpritePart is not HeroSpritePart part || Artwork(accessory) is not Sprite sprite) continue;
+            var layer = new GameObject("Preview" + slot); layer.layer = page.Root.layer;
+            layer.transform.SetParent(preview.cosmetics.hat.transform, false);
+            layer.transform.localPosition = new Vector3(part.X, part.Y, -.02f * (slot == HeroCostumeSlot.Hat ? 1 : 2));
+            layer.transform.localScale = Vector3.one * part.Scale;
+            var renderer = layer.AddComponent<SpriteRenderer>(); renderer.sprite = sprite;
+            renderer.sortingOrder = preview.cosmetics.hat.FrontLayer.sortingOrder + (slot == HeroCostumeSlot.Hat ? 1 : 2);
+            renderer.sortingLayerID = preview.cosmetics.hat.FrontLayer.sortingLayerID;
+            renderer.sortingGroupOrder = preview.cosmetics.hat.FrontLayer.sortingGroupOrder;
+            renderer.maskInteraction = SpriteMaskInteraction.None;
+            if (part.Adaptive) { renderer.sharedMaterial = preview.cosmetics.hat.FrontLayer.sharedMaterial; PlayerMaterial.SetColors(color, renderer); }
+        }
+        string summary = string.Join("\n", new[] { HeroCostumeSlot.Hat, HeroCostumeSlot.Skin, HeroCostumeSlot.Visor }.Select(slot =>
+            HeroCostumeWardrobe.SlotName(slot) + ": " + HeroCostumeCatalog.Name(HeroCostumeCatalog.Resolve(page.Kind, slot, page.Draft.Id(slot)))));
+        Widget(page, NebulaAPI.GUI.RawText(GUIAlignment.Center, new TextAttribute(Text(w * .38f, .95f, true)) { FontSize = new(2f, 1.8f, 2f) }, summary), rightX, -h * .5f + 1.3f, w * .4f, .95f);
+        Widget(page, NebulaAPI.GUI.RawButton(GUIAlignment.Center, Text(w * .26f, .5f), page.Draft.SameAs(equipped) ? T("equipped") : T("equip"), _ => {
             HeroCostumeWardrobe.Equip(page.Kind, page.Draft); Draw(page);
         }, margin: .09f), rightX, -h * .5f + .5f, w * .3f, .7f);
         HeroCostumeWardrobe.BindButtons(page.Content);
@@ -182,7 +213,7 @@ internal static class HeroCostumeWardrobePage
         var preview = page.Preview;
         if (preview == null) return;
         if (preview.cosmetics.currentPet != null) preview.cosmetics.currentPet.gameObject.SetActive(false);
-        if (Artwork(HeroCostumeCatalog.Resolve(page.Kind, page.Draft)) == null) return;
+        if (Artwork(HeroCostumeCatalog.Resolve(page.Kind, HeroCostumeSlot.Skin, page.Draft.Skin)) == null) return;
         foreach (var body in preview.cosmetics.bodySprites) body.BodySprite.forceRenderingOff = true;
         foreach (var hand in preview.Hands) if (hand != null) hand.forceRenderingOff = true;
         foreach (var body in preview.OtherBodySprites) if (body != null) body.forceRenderingOff = true;
