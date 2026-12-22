@@ -150,22 +150,22 @@ internal static class HeroCostumeWardrobePage
             if (sprite != null)
             {
                 var image = new GameObject("CostumeThumbnail"); image.layer = page.Root.layer; image.transform.SetParent(cell.transform, false);
-                image.transform.localPosition = new Vector3(0, .1f, -.08f);
+                image.transform.localPosition = new Vector3(0, 0, -.08f);
                 var renderer = image.AddComponent<SpriteRenderer>(); renderer.sprite = sprite;
                 renderer.maskInteraction = SpriteMaskInteraction.None;
-                image.transform.localScale = Vector3.one * (Math.Min(cellWidth * .85f, cellHeight * .7f) / Math.Max(sprite.bounds.size.x, sprite.bounds.size.y));
+                image.transform.localScale = Vector3.one * (Math.Min((cellWidth - .2f) * .82f, (cellHeight - .16f) * .82f) / Math.Max(sprite.bounds.size.x, sprite.bounds.size.y));
             }
-            else Widget(page, NebulaAPI.GUI.RawText(GUIAlignment.Center, Text(cellWidth - .2f, .3f), "—"), x, y + .1f, cellWidth, .3f);
-            Widget(page, NebulaAPI.GUI.RawText(GUIAlignment.Center, new TextAttribute(Text(cellWidth - .2f, .28f)) { FontSize = new(1.6f, 1.3f, 1.6f) },
-                (option.Id == equipped.Id(page.Slot) ? "✓ " : option.Id == page.Draft.Id(page.Slot) ? "● " : "") + HeroCostumeCatalog.Name(option)), x, y - cellHeight * .33f, cellWidth, .28f);
+            else Widget(page, NebulaAPI.GUI.RawText(GUIAlignment.Center, Text(cellWidth - .2f, .3f), "—"), x, y, cellWidth, .3f);
+            string mark = option.Id == equipped.Id(page.Slot) ? "✓" : option.Id == page.Draft.Id(page.Slot) ? "●" : "";
+            if (mark.Length > 0)
+                Widget(page, NebulaAPI.GUI.RawText(GUIAlignment.Center, new TextAttribute(Text(.25f, .24f)) { FontSize = new(1.8f, 1.6f, 1.8f) }, mark),
+                    x - cellWidth * .5f + .25f, y + cellHeight * .5f - .23f, .25f, .24f);
         }
         if (count > 1)
             Widget(page, NebulaAPI.GUI.HorizontalHolder(GUIAlignment.Center,
                 NebulaAPI.GUI.RawButton(GUIAlignment.Center, Text(.7f), "←", _ => { page.Index = (page.Index + count - 1) % count; Draw(page); }),
                 NebulaAPI.GUI.RawText(GUIAlignment.Center, Text(1f), (page.Index + 1) + " / " + count),
                 NebulaAPI.GUI.RawButton(GUIAlignment.Center, Text(.7f), "→", _ => { page.Index = (page.Index + 1) % count; Draw(page); })), leftX, -h * .5f + .55f, leftWidth, .5f);
-        if (!page.ColorMode) Widget(page, NebulaAPI.GUI.RawText(GUIAlignment.Center, new TextAttribute(Text(leftWidth, .3f)) { FontSize = new(1.5f, 1.3f, 1.5f) }, T("dedicatedHint")),
-            leftX, -h * .5f + .15f, leftWidth, .3f);
         var selected = HeroCostumeCatalog.Resolve(page.Kind, HeroCostumeSlot.Skin, page.Draft.Skin);
         Transform partAnchor, accessoryAnchor;
         SpriteRenderer previewBasis;
@@ -240,9 +240,6 @@ internal static class HeroCostumeWardrobePage
             renderer.maskInteraction = SpriteMaskInteraction.None;
             if (part.Adaptive) { renderer.sharedMaterial = HatManager.Instance.PlayerMaterial; PlayerMaterial.SetColors(color, renderer); HeroAdaptiveColor.Apply(renderer,page.Draft.Color); page.AdaptiveSprites.Add(renderer); }
         }
-        string Summary() => string.Join("\n", new[] { HeroCostumeSlot.Hat, HeroCostumeSlot.Skin, HeroCostumeSlot.Visor }.Select(slot =>
-            HeroCostumeWardrobe.SlotName(slot) + ": " + HeroCostumeCatalog.Name(HeroCostumeCatalog.Resolve(page.Kind, slot, page.Draft.Id(slot))))) + "\n" + T("color") + ": " + (page.ShownColor.Length == 0 ? T("originalColor") : page.ShownColor);
-        Widget(page, NebulaAPI.GUI.RealtimeText(GUIAlignment.Center, new TextAttribute(Text(w * .38f, .95f, true)) { FontSize = new(2f, 1.8f, 2f) }, Summary,20), rightX, -h * .5f + 1.3f, w * .4f, .95f);
         Widget(page, NebulaAPI.GUI.RawButton(GUIAlignment.Center, Text(w * .26f, .5f), "", _ => {
             HeroCostumeWardrobe.Equip(page.Kind, page.Draft); Draw(page);
         }, margin: .09f), rightX, -h * .5f + .5f, w * .3f, .7f);
