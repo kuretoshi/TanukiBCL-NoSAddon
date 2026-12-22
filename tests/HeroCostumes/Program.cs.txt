@@ -22,6 +22,7 @@ Check(HeroCostumeCatalog.Resolve(HeroKind.Evil,"example:dark").Id==HeroCostumeCa
 MoreCosmic.AllHats.Add("pack_hat_1",new());
 Check(HeroCostumeCatalog.For(HeroKind.Evil).Any(e=>e.Id=="example:dark"),"Loaded pack appears in wardrobe");
 using(var custom=HeroCostumeCatalog.Create(player,HeroKind.Evil,"example:dark")) Check(HeroCostume.Product=="pack_hat_1","Exact external product ID is used");
+Check(HeroCostumeCatalog.Resolve(HeroKind.Evil,"example:dark").PreviewHatProductId=="pack_hat_1","External pack uses exact same costume for preview and transformation");
 MoreCosmic.AllHats.Clear();
 Check(HeroCostumeCatalog.Resolve(HeroKind.Evil,"example:dark").Id==HeroCostumeCatalog.DefaultEvil,"Removing a pack safely restores the default");
 Check(HeroCostumeCatalog.For(HeroKind.Super)[0].Id==HeroCostumeCatalog.DefaultSuper,"Default is always first");
@@ -39,3 +40,7 @@ foreach(int count in new[]{6,7,9,12})
 Check(!HeroWardrobeTabLayout.TryInsert(new float[]{0,float.NaN},0,1,out _,out _),"Nonfinite layout rejected");
 Check(!HeroWardrobeTabLayout.TryInsert(new float[]{0,0},0,1,out _,out _),"Coincident tabs rejected");
 Console.WriteLine("PASS wardrobe header: pet adjacency, original endpoints, extended rows and no overlapping icon cells.");
+
+Check(HeroCostumeCatalog.Resolve(HeroKind.Super,null).PreviewHatProductId==CosmicHat.IdToProductId("TanukiBCL_SuperHero"),"Default super preview uses existing costume");
+Check(HeroCostumeCatalog.Resolve(HeroKind.Evil,null).PreviewHatProductId==CosmicHat.IdToProductId("TanukiBCL_EvilHero"),"Default evil preview uses existing costume");
+Check(HeroCostumeCatalog.Resolve(HeroKind.Super,"example:blue").PreviewHatProductId==null,"Existing factory-only registrations stay compatible");

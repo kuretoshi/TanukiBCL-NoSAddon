@@ -18,10 +18,12 @@ public sealed class HeroCostumeOption
     public string Id { get; }
     public HeroKind Kind { get; }
     public string DisplayName { get; }
+    // Optional full-body hat used only by the wardrobe preview; never equips the player.
+    public string? PreviewHatProductId { get; }
     internal Func<PlayerControl, IHeroTransformationCostume> Create { get; }
     internal Func<bool> Available { get; }
-    internal HeroCostumeOption(HeroKind kind, string id, string name, Func<PlayerControl, IHeroTransformationCostume> create, Func<bool> available)
-    { Kind = kind; Id = id; DisplayName = name; Create = create; Available = available; }
+    internal HeroCostumeOption(HeroKind kind, string id, string name, Func<PlayerControl, IHeroTransformationCostume> create, Func<bool> available, string? previewHatProductId = null)
+    { PreviewHatProductId = previewHatProductId; Kind = kind; Id = id; DisplayName = name; Create = create; Available = available; }
 }
 
 /// <summary>Public registration point for this addon and dependent costume addons. IDs are stable across peers.</summary>
@@ -31,22 +33,25 @@ public static class HeroCostumeCatalog
     private static readonly Dictionary<string, HeroCostumeOption> entries = new(StringComparer.Ordinal);
     static HeroCostumeCatalog()
     {
-        entries.Add(DefaultSuper, new(HeroKind.Super, DefaultSuper, "", player => new HeroCostume(player, HeroKind.Super), () => true));
-        entries.Add(DefaultEvil, new(HeroKind.Evil, DefaultEvil, "", player => new HeroCostume(player, HeroKind.Evil), () => true));
+        entries.Add(DefaultSuper, new(HeroKind.Super, DefaultSuper, "", player => new HeroCostume(player, HeroKind.Super), () => true, CosmicHat.IdToProductId("TanukiBCL_SuperHero")));
+        entries.Add(DefaultEvil, new(HeroKind.Evil, DefaultEvil, "", player => new HeroCostume(player, HeroKind.Evil), () => true, CosmicHat.IdToProductId("TanukiBCL_EvilHero")));
     }
     public static string DefaultId(HeroKind kind) => kind == HeroKind.Super ? DefaultSuper : DefaultEvil;
     public static bool Register(HeroKind kind, string id, string displayName, Func<PlayerControl, IHeroTransformationCostume> create, Func<bool>? available = null)
+        => Register(kind, id, displayName, create, available, null);
+    public static bool Register(HeroKind kind, string id, string displayName, Func<PlayerControl, IHeroTransformationCostume> create, Func<bool>? available, string? previewHatProductId)
     {
+        if (previewHatProductId != null && (string.IsNullOrWhiteSpace(previewHatProductId) || previewHatProductId.Length > 256 || previewHatProductId.Any(char.IsControl))) return false;
         if (kind is not (HeroKind.Super or HeroKind.Evil) || !ValidId(id) || string.IsNullOrWhiteSpace(displayName) ||
             displayName.Length > 64 || displayName.Any(c => char.IsControl(c) || c is '<' or '>') || create == null || entries.Count >= 128 || entries.ContainsKey(id)) return false;
-        entries.Add(id, new(kind, id, displayName, create, available ?? (() => true)));
+        entries.Add(id, new(kind, id, displayName, create, available ?? (() => true), previewHatProductId));
         return true;
     }
     public static bool RegisterMoreCosmic(HeroKind kind, string id, string displayName, string cosmicHatProductId)
     {
         if (string.IsNullOrWhiteSpace(cosmicHatProductId) || cosmicHatProductId.Length > 256 || cosmicHatProductId.Any(char.IsControl)) return false;
         return Register(kind, id, displayName, player => new HeroCostume(player, kind, cosmicHatProductId),
-            () => MoreCosmic.AllHats.TryGetValue(cosmicHatProductId, out var hat) && hat.Main?.GetSprite(0) != null);
+            () => MoreCosmic.AllHats.TryGetValue(cosmicHatProductId, out var hat) && hat.Main?.GetSprite(0) != null, cosmicHatProductId);
     }
     public static bool ValidId(string? id) => id is { Length: > 0 and <= 96 } && id.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '.' or '_' or '-' or ':');
     private static bool Available(HeroCostumeOption option) { try { return option.Available(); } catch { return false; } }

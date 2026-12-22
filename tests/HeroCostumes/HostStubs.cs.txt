@@ -11,6 +11,7 @@ namespace TanukiBCL.Roles
 }
 namespace Nebula.Modules.Cosmetics
 {
+    public static class CosmicHat { public static string IdToProductId(string id)=>"hat_"+id; }
     public sealed class Hat { public Picture? Main = new(); }
     public sealed class Picture { public object GetSprite(int index) => this; }
     public static class MoreCosmic { public static readonly Dictionary<string,Hat> AllHats=new(); }
