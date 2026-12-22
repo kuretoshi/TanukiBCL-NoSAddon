@@ -46,11 +46,13 @@ public static class HeroSpeechHost
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
         { NebulaAPI.Logging.NebulaLogger("TanukiSpeech").Error(ex.Message); }
         NGWordSubmission.Install();
+        VoiceStoneRoomDictionary.EnsureRegistered();
         new Harmony("tanuki.bcl.roles.heroSpeech").Patch(AccessTools.Method(typeof(HudManager), nameof(HudManager.Update)),
             postfix: new HarmonyMethod(typeof(HeroSpeechHost), nameof(Update)));
     }
     public static void Update()
     {
+        VoiceStoneRoomDictionary.Update();
         AddonLinkRuntime.Update();
         SonarmanVoiceHub.Update();
         TanukiAddonDataBridge.EnsureGameHook();
@@ -90,7 +92,7 @@ public static class HeroSpeechHost
         if (now < nextPublish) return;
         nextPublish = now + 200;
         int port = ((IPEndPoint)socket!.Client.LocalEndPoint!).Port;
-        string json = JsonSerializer.Serialize(new { protocol = 2, pid = Environment.ProcessId, port, token, updated = now, players = jobs });
+        string json = JsonSerializer.Serialize(new { protocol = 2, pid = Environment.ProcessId, port, token, updated = now, players = jobs, stoneDictionary = VoiceStoneRoomDictionary.Profile });
         if (!AddonLinkState.Update("speech", json)) return;
         File.WriteAllText(path + ".tmp", json, new UTF8Encoding(false));
         File.Move(path + ".tmp", path, true);

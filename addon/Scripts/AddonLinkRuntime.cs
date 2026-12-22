@@ -48,7 +48,7 @@ public static class AddonLinkRuntime
             HeroSpeechHost.IsPresent(MeetingHud.Instance) ? "meeting" : "tasks";
         string json = JsonSerializer.Serialize(new { kind = "state", protocol = 1, pid = Environment.ProcessId,
             session = server!.Session, sequence = ++revision, unixMs = now, phase, localPlayer = owner,
-            host = AmongUsClient.Instance.AmHost, channels = AddonLinkState.Snapshot(now) });
+            host = AmongUsClient.Instance.AmHost, channels = AddonLinkState.Snapshot(now), stoneDictionary = VoiceStoneRoomDictionary.Profile });
         server.SetSnapshot(json, revision);
     }
     private static void WriteDescriptor(long now)
