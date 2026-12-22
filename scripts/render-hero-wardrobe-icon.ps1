@@ -1,10 +1,10 @@
-﻿param()
+﻿param([string]$SvgPath = '', [string]$PngPath = '')
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName PresentationCore
 $taskRoot = Split-Path $PSScriptRoot -Parent
-$source = Join-Path $taskRoot 'docs/artwork/hero-wardrobe-icon.svg'
-$target = Join-Path $taskRoot 'addon/Resources/RoleIcons/HeroWardrobe.png'
+$source = if ($SvgPath) { $SvgPath } else { Join-Path $taskRoot 'docs/artwork/hero-wardrobe-icon.svg' }
+$target = if ($PngPath) { $PngPath } else { Join-Path $taskRoot 'addon/Resources/RoleIcons/HeroWardrobe.png' }
 [xml]$svg = [IO.File]::ReadAllText($source)
 $bitmap = New-Object Drawing.Bitmap 1024,1024,([Drawing.Imaging.PixelFormat]::Format32bppArgb)
 $graphics = [Drawing.Graphics]::FromImage($bitmap)

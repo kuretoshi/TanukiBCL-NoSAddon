@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Plain crewmate proportion study. No arms, hands, costume or accessories. -->
+  <path fill="#113db4" stroke="#101115" stroke-width="36" stroke-linejoin="round" d="M 318 412 L 267 412 C 216 412 190 444 190 492 L 190 700 C 190 746 215 775 263 775 L 341 775 L 341 412 Z"/>
+  <path fill="#1760fb" stroke="#101115" stroke-width="36" stroke-linejoin="round" d="M 310 458 C 310 298 395 205 552 205 C 711 205 795 310 795 458 L 795 762 C 795 819 769 855 717 855 L 654 855 C 625 855 613 835 613 805 L 613 744 L 527 744 L 527 806 C 527 837 511 855 480 855 L 393 855 C 338 855 310 823 310 771 Z"/>
+  <path fill="#103fc2" stroke="none" d="M 347 453 C 347 331 395 263 456 235 C 360 268 328 346 328 459 L 328 770 C 328 814 348 837 392 837 L 478 837 C 493 837 505 825 509 809 L 430 809 C 370 809 354 785 354 742 Z"/>
+  <path fill="#a8edf7" stroke="#101115" stroke-width="36" stroke-linejoin="round" d="M 504 354 C 580 320 727 316 805 351 C 850 371 871 404 870 452 C 869 512 819 548 735 552 C 636 558 545 539 510 505 C 474 471 469 387 504 354 Z"/>
+  <path fill="#4aa5c1" stroke="none" d="M 495 446 C 532 493 629 510 728 503 C 797 499 842 477 851 438 C 852 493 809 529 733 534 C 638 540 559 522 523 492 C 508 480 500 463 495 446 Z"/>
+  <path fill="#e8fbff" stroke="none" d="M 559 357 C 619 337 733 339 778 360 C 813 376 808 396 773 400 C 722 405 646 380 588 383 C 555 385 537 370 559 357 Z"/>
+</svg>
