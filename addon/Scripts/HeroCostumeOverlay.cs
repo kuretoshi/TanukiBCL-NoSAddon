@@ -27,6 +27,7 @@ internal sealed class HeroCostumeOverlay : IHeroTransformationCostume
             {
                 renderer.sharedMaterial = player.cosmetics.hat.FrontLayer.sharedMaterial;
                 PlayerMaterial.SetColors(player.cosmetics.ColorId, renderer);
+                HeroAdaptiveColor.Apply(renderer,HeroCostumeCatalog.TransformationColor(player));
             }
             Update();
         }
@@ -46,8 +47,23 @@ internal sealed class HeroCostumeOverlay : IHeroTransformationCostume
         renderer.sortingGroupOrder = basis.sortingGroupOrder;
         renderer.maskInteraction = basis.maskInteraction;
         renderer.color = basis.color;
-        renderer.forceRenderingOff = basis.forceRenderingOff || !basis.enabled;
+        renderer.forceRenderingOff = (basis.forceRenderingOff && !HeroDefaultPart.HidesProxy(player)) || !basis.enabled;
         root.SetActive(basis.gameObject.activeInHierarchy && player.Data != null && !player.Data.IsDead && !player.inVent);
     }
     public void Dispose() { if (disposed) return; disposed = true; if (root != null) UnityEngine.Object.Destroy(root); }
+}
+
+internal static class HeroAdaptiveColor
+{
+    internal static void Apply(SpriteRenderer renderer, string value)
+    {
+        string color = HeroCostumeColor.Normalize(value);
+        if (color.Length == 0) return;
+        var rgb = HeroCostumeColor.Rgb(color);
+        var body = new Color(rgb.r/255f,rgb.g/255f,rgb.b/255f,1);
+        var block = new MaterialPropertyBlock(); renderer.GetPropertyBlock(block);
+        block.SetColor(PlayerMaterial.BodyColor,body);
+        block.SetColor(PlayerMaterial.BackColor,new Color(body.r*.5f,body.g*.5f,body.b*.5f,1));
+        renderer.SetPropertyBlock(block);
+    }
 }

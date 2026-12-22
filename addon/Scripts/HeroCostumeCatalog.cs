@@ -15,18 +15,27 @@ public sealed class HeroCostumeSelection
     public string Skin { get; }
     public string Hat { get; }
     public string Visor { get; }
-    public HeroCostumeSelection(string skin, string hat, string visor) { Skin = skin; Hat = hat; Visor = visor; }
+    public string Color { get; }
+    public HeroCostumeSelection(string skin, string hat, string visor, string color = "") { Skin = skin; Hat = hat; Visor = visor; Color = HeroCostumeColor.Normalize(color); }
     public string Id(HeroCostumeSlot slot) => slot switch { HeroCostumeSlot.Hat => Hat, HeroCostumeSlot.Visor => Visor, _ => Skin };
     public HeroCostumeSelection With(HeroCostumeSlot slot, string id) => new(slot == HeroCostumeSlot.Skin ? id : Skin,
-        slot == HeroCostumeSlot.Hat ? id : Hat, slot == HeroCostumeSlot.Visor ? id : Visor);
-    public bool SameAs(HeroCostumeSelection other) => Skin == other.Skin && Hat == other.Hat && Visor == other.Visor;
+        slot == HeroCostumeSlot.Hat ? id : Hat, slot == HeroCostumeSlot.Visor ? id : Visor, Color);
+    public HeroCostumeSelection WithColor(string color) => new(Skin, Hat, Visor, color);
+    public bool SameAs(HeroCostumeSelection other) => Skin == other.Skin && Hat == other.Hat && Visor == other.Visor && Color == other.Color;
+    public string Encode() => Skin + "|" + Hat + "|" + Visor + "|" + Color;
+    public static HeroCostumeSelection Decode(HeroKind kind, string? value)
+    {
+        if (value == null || value.Length > 320) return Default(kind);
+        var fields = value.Split('|');
+        return fields.Length == 4 ? FromWire(kind, fields[0], fields[1], fields[2], fields[3]) : Default(kind);
+    }
     public static HeroCostumeSelection Default(HeroKind kind) => new(HeroCostumeCatalog.DefaultId(kind),
         HeroCostumeCatalog.DefaultId(kind, HeroCostumeSlot.Hat), HeroCostumeCatalog.DefaultId(kind, HeroCostumeSlot.Visor));
     // Keep valid unknown IDs on the wire; each receiving peer resolves missing packs locally.
-    public static HeroCostumeSelection FromWire(HeroKind kind, string skin, string hat, string visor) => new(
+    public static HeroCostumeSelection FromWire(HeroKind kind, string skin, string hat, string visor, string color = "") => new(
         HeroCostumeCatalog.ValidId(skin) ? skin : HeroCostumeCatalog.DefaultId(kind),
         HeroCostumeCatalog.ValidId(hat) ? hat : HeroCostumeCatalog.DefaultId(kind, HeroCostumeSlot.Hat),
-        HeroCostumeCatalog.ValidId(visor) ? visor : HeroCostumeCatalog.DefaultId(kind, HeroCostumeSlot.Visor));
+        HeroCostumeCatalog.ValidId(visor) ? visor : HeroCostumeCatalog.DefaultId(kind, HeroCostumeSlot.Visor), color);
 }
 
 /// <summary>A player-owned appearance. Implementations restore their changes on Dispose.</summary>
@@ -62,7 +71,6 @@ public static class HeroCostumeCatalog
 {
     public const string DefaultSuper = "tanuki:super-default", DefaultEvil = "tanuki:evil-default";
     private static readonly Dictionary<string, HeroCostumeOption> entries = new(StringComparer.Ordinal);
-    private sealed class EmptyPart : IHeroTransformationCostume { public void Update() { } public void LateUpdate() { } public void Dispose() { } }
     static HeroCostumeCatalog()
     {
         foreach (var kind in new[] { HeroKind.Super, HeroKind.Evil })
@@ -70,7 +78,7 @@ public static class HeroCostumeCatalog
             entries.Add(DefaultId(kind), new(kind, HeroCostumeSlot.Skin, DefaultId(kind), "", player => new HeroCostume(player, kind), () => true,
                 CosmicHat.IdToProductId("TanukiBCL_" + (kind == HeroKind.Super ? "SuperHero" : "EvilHero"))));
             foreach (var slot in new[] { HeroCostumeSlot.Hat, HeroCostumeSlot.Visor })
-                entries.Add(DefaultId(kind, slot), new(kind, slot, DefaultId(kind, slot), "", _ => new EmptyPart(), () => true));
+                entries.Add(DefaultId(kind, slot), new(kind, slot, DefaultId(kind, slot), "", player => new HeroDefaultPart(player, kind, slot), () => true));
         }
     }
     public static string DefaultId(HeroKind kind) => kind == HeroKind.Super ? DefaultSuper : DefaultEvil;
@@ -119,26 +127,30 @@ public static class HeroCostumeCatalog
     public static string Name(HeroCostumeOption option) => option.Id == DefaultId(option.Kind, option.Slot)
         ? NebulaAPI.Language.Translate("tanuki.heroCostume." + (option.Kind == HeroKind.Super ? "defaultSuper" : "defaultEvil")) : option.DisplayName;
     public static IHeroTransformationCostume Create(PlayerControl player, HeroKind kind, string? id) => CreatePart(player, kind, HeroCostumeSlot.Skin, id);
-    private static IHeroTransformationCostume CreatePart(PlayerControl player, HeroKind kind, HeroCostumeSlot slot, string? id)
+    private static IHeroTransformationCostume CreatePart(PlayerControl player, HeroKind kind, HeroCostumeSlot slot, string? id, bool splitDefault = false)
     {
         var option = Resolve(kind, slot, id);
-        try { return option.Create(player) ?? throw new InvalidOperationException("Costume factory returned null."); }
+        try { return splitDefault && option.Id == DefaultId(kind, slot) ? new HeroDefaultPart(player, kind, slot) : option.Create(player) ?? throw new InvalidOperationException("Costume factory returned null."); }
         catch (Exception ex) when (option.Id != DefaultId(kind, slot))
         {
             NebulaAPI.Logging.NebulaLogger("TanukiHero").Error("Costume " + option.Id + " failed; using slot default. " + ex);
-            return entries[DefaultId(kind, slot)].Create(player);
+            return splitDefault ? new HeroDefaultPart(player, kind, slot) : entries[DefaultId(kind, slot)].Create(player);
         }
     }
     public static IHeroTransformationCostume CreateAppearance(PlayerControl player, HeroKind kind, HeroCostumeSelection selection)
     {
         var made = new List<IHeroTransformationCostume>();
+        var color = HeroAppearanceColor.Begin(player, selection.Color);
         try
         {
-            foreach (var slot in new[] { HeroCostumeSlot.Skin, HeroCostumeSlot.Hat, HeroCostumeSlot.Visor }) made.Add(CreatePart(player, kind, slot, selection.Id(slot)));
+            made.Add(color);
+            foreach (var slot in new[] { HeroCostumeSlot.Skin, HeroCostumeSlot.Hat, HeroCostumeSlot.Visor }) made.Add(CreatePart(player, kind, slot, selection.Id(slot), true));
             return new HeroCompositeCostume(made.ToArray());
         }
-        catch { for (int i = made.Count - 1; i >= 0; i--) made[i].Dispose(); throw; }
+        catch { for (int i = made.Count - 1; i >= 0; i--) try { made[i].Dispose(); } catch { } color.Dispose(); throw; }
     }
+    /// <summary>The owner's selected transformation color (#RRGGBB), or empty for the role's original colors. Available to dedicated costume factories.</summary>
+    public static string TransformationColor(PlayerControl player) => HeroAppearanceColor.Get(player);
 }
 
 internal sealed class HeroCompositeCostume : IHeroTransformationCostume

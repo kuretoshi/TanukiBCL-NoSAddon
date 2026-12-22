@@ -1,0 +1,39 @@
+{
+  "source": "Existing bundled MoreCosmic and zipline images",
+  "heroes": {
+    "Super": {
+      "frames": 21,
+      "pieces": 63,
+      "atlas": [
+        1024,
+        3176
+      ],
+      "sources": {
+        "addon/MoreCosmic/hats/tWg4uMeMb/HOb85tfub/Main.png": "f1f319431aa855b9aa5f36c7e0754766ecc58b8220a4a64ec2dc1cb664d947ce",
+        "addon/MoreCosmic/hats/tWg4uMeMb/HOb85tfub/Move.png": "93937efb55d766e11fc4d58b1a68d7702bc5d7528a78459acbf712db3ad3b89a",
+        "addon/MoreCosmic/hats/tWg4uMeMb/HOb85tfub/Climb.png": "951c112561fdb9e6bd764ce854af7f06b6b1f8812befbfc62808e12022078e13",
+        "addon/MoreCosmic/hats/tWg4uMeMb/HOb85tfub/ClimbDown.png": "90dc999c4be03aac933cfc126f2be4fbb2cb0d32e0fa7040252e168a4a7987b5",
+        "addon/MoreCosmic/hats/tWg4uMeMb/HOb85tfub/EnterVent.png": "08e7ad41841689166c5b9f3783f5ce031ee8ccad9a9840fe6046ce47aa292b1e",
+        "addon/Resources/Heroes/SuperZipline.png": "c7edc1ca502aeea65dfbe67618d56a83be497be443ed66a3860dbac3e9a675f1"
+      },
+      "losslessReconstruction": true
+    },
+    "Evil": {
+      "frames": 21,
+      "pieces": 63,
+      "atlas": [
+        1024,
+        2643
+      ],
+      "sources": {
+        "addon/MoreCosmic/hats/tWg4uMeMb/0Wg0o9Ic/Main.png": "23facb5cb7d39c293fc46cab27793e2c673409f9d5d61a6b00714b7ac79bcb51",
+        "addon/MoreCosmic/hats/tWg4uMeMb/0Wg0o9Ic/Move.png": "de065f0e6153aae4af52603761a366cfbce2f07250b3e2098725ad7ea73f0b3a",
+        "addon/MoreCosmic/hats/tWg4uMeMb/0Wg0o9Ic/Climb.png": "b1a71c90c3813cf8456b6adfd503d49f3acc956f3ed6989874145f8f51d94efb",
+        "addon/MoreCosmic/hats/tWg4uMeMb/0Wg0o9Ic/ClimbDown.png": "7a2f794093abf0d740148675063fe24142acd82bf426a50bd63062b519ace0f0",
+        "addon/MoreCosmic/hats/tWg4uMeMb/0Wg0o9Ic/EnterVent.png": "22adc129d5ed4d984f506430508059383f327350815bdf89e45b5df3a0e8bd3d",
+        "addon/Resources/Heroes/EvilZipline.png": "b32d1cc5b6460c9e84434ad06e082e336a65d64d154d4fa3cb777b15290c43de"
+      },
+      "losslessReconstruction": true
+    }
+  }
+}

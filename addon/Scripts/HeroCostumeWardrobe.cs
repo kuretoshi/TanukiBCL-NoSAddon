@@ -24,6 +24,9 @@ public static class HeroCostumeWardrobe
     private static readonly StringDataEntry EvilHat = new("evilHat", Preferences, HeroCostumeCatalog.DefaultId(HeroKind.Evil, HeroCostumeSlot.Hat));
     private static readonly StringDataEntry SuperVisor = new("superVisor", Preferences, HeroCostumeCatalog.DefaultId(HeroKind.Super, HeroCostumeSlot.Visor));
     private static readonly StringDataEntry EvilVisor = new("evilVisor", Preferences, HeroCostumeCatalog.DefaultId(HeroKind.Evil, HeroCostumeSlot.Visor));
+    private static readonly StringDataEntry SuperColor = new("superColor", Preferences, "");
+    private static readonly StringDataEntry EvilColor = new("evilColor", Preferences, "");
+    private static StringDataEntry ColorEntry(HeroKind kind) => kind == HeroKind.Super ? SuperColor : EvilColor;
     private static readonly HeroCostumeSlot[] Slots = { HeroCostumeSlot.Skin, HeroCostumeSlot.Hat, HeroCostumeSlot.Visor };
     private static StringDataEntry Entry(HeroKind kind, HeroCostumeSlot slot) => slot switch
     {
@@ -37,7 +40,7 @@ public static class HeroCostumeWardrobe
     internal static string Role(HeroKind kind) => NebulaAPI.Language.Translate("role." + (kind == HeroKind.Super ? "tanukiSuperHero" : "tanukiEvilHero") + ".name");
     public static string SelectedId(HeroKind kind) => SelectedId(kind, HeroCostumeSlot.Skin);
     public static string SelectedId(HeroKind kind, HeroCostumeSlot slot) => HeroCostumeCatalog.Resolve(kind, slot, Entry(kind, slot).Value).Id;
-    public static HeroCostumeSelection Selected(HeroKind kind) => new(SelectedId(kind), SelectedId(kind, HeroCostumeSlot.Hat), SelectedId(kind, HeroCostumeSlot.Visor));
+    public static HeroCostumeSelection Selected(HeroKind kind) => new(SelectedId(kind), SelectedId(kind, HeroCostumeSlot.Hat), SelectedId(kind, HeroCostumeSlot.Visor), ColorEntry(kind).Value);
     internal static string SlotName(HeroCostumeSlot slot) => T(slot switch { HeroCostumeSlot.Hat => "hat", HeroCostumeSlot.Visor => "visor", _ => "skin" });
     internal static TextAttribute Attribute(float width = 5.6f, float height = .35f) => new(NebulaAPI.GUI.GetAttribute(AttributeAsset.OverlayBold))
     { Font = NebulaAPI.GUI.GetFont(FontAsset.Gothic), Size = new(width, height), Wrapping = false, Alignment = Virial.Text.TextAlignment.Center, FontSize = new(2.3f, 2.0f, 2.3f) };
@@ -110,9 +113,8 @@ public static class HeroCostumeWardrobe
         button.OnClick.AddListener(() => HeroCostumeWardrobePage.Open(__instance, frame));
         button.OnMouseOver.AddListener(() => {
             frame.enabled = true; frame.color = highlighted;
-            NebulaManager.Instance.SetHelpWidget(null, NebulaAPI.GUI.RawText(GUIAlignment.Center, Attribute(3.5f), T("open")));
         });
-        button.OnMouseOut.AddListener(() => { frame.enabled = HeroCostumeWardrobePage.IsOpen(__instance); frame.color = normal; NebulaManager.Instance.SetHelpWidget(null, (GUIWidget?)null); });
+        button.OnMouseOut.AddListener(() => { frame.enabled = HeroCostumeWardrobePage.IsOpen(__instance); frame.color = normal; });
         button.ClickMask = null;
         button.Colliders = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<Collider2D>(icon.GetComponentsInChildren<Collider2D>(true).ToArray());
         HeroWardrobeHeaderGroups.Move(new[] { icon.transform }, parent, centers[petIndex], positions[petIndex + 1], scale);
@@ -135,6 +137,7 @@ public static class HeroCostumeWardrobe
     {
         if (!CanConfigure) return;
         foreach (var slot in Slots) Entry(kind, slot).SetValueWithoutSave(HeroCostumeCatalog.Resolve(kind, slot, selection.Id(slot)).Id);
+        ColorEntry(kind).SetValueWithoutSave(HeroCostumeColor.Normalize(selection.Color));
         Preferences.TrySave();
     }
     internal static void BindButtons(GameObject root)

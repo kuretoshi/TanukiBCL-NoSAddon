@@ -17,6 +17,7 @@ public sealed class HeroZiplineVisual : IDisposable
     private bool wasHidden;
     private float started;
     public bool Active => hand != null;
+    internal int FrameIndex { get; private set; }
 
     public HeroZiplineVisual(HeroKind kind) { this.kind = kind; }
 
@@ -77,7 +78,8 @@ public sealed class HeroZiplineVisual : IDisposable
         var frames = Load(kind);
         var layer = player.cosmetics;
         var front = layer.hat.FrontLayer;
-        front.sprite = frames[HeroCostumeMotion.Frame((Time.unscaledTime - started) / .56f, 4)];
+        FrameIndex = HeroCostumeMotion.Frame((Time.unscaledTime - started) / .56f, 4);
+        front.sprite = frames[FrameIndex];
         front.flipX = layer.FlipX;
         layer.hat.BackLayer.sprite = null!;
         var node = layer.hat.SpriteSyncNode;

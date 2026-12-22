@@ -62,7 +62,9 @@ public sealed class HeroCostume : IHeroTransformationCostume
         }
         catch { Dispose(); throw; }
     }
-    private bool IsActive => ReferenceEquals(ActiveOwner(ownerId), this);
+    internal bool IsActive => ReferenceEquals(ActiveOwner(ownerId), this);
+    internal Action? AfterVisual;
+    internal int ZiplineFrame => ziplinePose?.Active == true ? ziplinePose.FrameIndex : -1;
     internal static void AfterCosmeticsUpdate(int id)
     {
         if (!layerOwners.TryGetValue(id, out var owner)) return;
@@ -112,6 +114,11 @@ public sealed class HeroCostume : IHeroTransformationCostume
         if (layer.hat.Hat == null || layer.hat.Hat.ProductId != expected) Apply();
     }
     public void LateUpdate()
+    {
+        try { ApplyLate(); }
+        finally { AfterVisual?.Invoke(); }
+    }
+    private void ApplyLate()
     {
         if (disposed || !IsActive || vanilla == null || vanilla.MyPhysics == null)
         {
@@ -182,6 +189,7 @@ public sealed class HeroCostume : IHeroTransformationCostume
     {
         if (disposed) return;
         bool active = IsActive;
+        AfterVisual = null;
         disposed = true;
         nativeBody?.Dispose();
         ziplinePose?.Dispose();

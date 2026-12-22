@@ -89,6 +89,39 @@ available=false;
 Check(HeroCostumeCatalog.Resolve(HeroKind.Super,HeroCostumeSlot.Hat,"parts:optional").Id==originalChoice.Hat && HeroCostumeCatalog.Resolve(HeroKind.Super,armed.Skin).Id==armed.Skin,"Removing one accessory pack preserves other slots");
 Console.WriteLine("PASS hero parts: independent slots/roles, immutable draft and RPC snapshots, legacy skin compatibility, dedicated catalog, sprite registration, missing/broken pack fallback and reverse cleanup.");
 
+var blue = originalChoice.WithColor("#1234ab");
+Check(blue.Color=="#1234AB" && originalChoice.Color=="","Color is canonical and does not mutate the original/draft snapshot");
+Check(blue.With(HeroCostumeSlot.Hat,"parts:cap").Color==blue.Color,"Switching parts preserves the selected color");
+Check(!blue.SameAs(originalChoice),"Color-only changes enable Equip");
+foreach(var bad in new[]{"red","#12345","#1234567","#12345G","#FFFFFF\n","<color=red>",new string('x',1000)})
+    Check(HeroCostumeColor.Normalize(bad)=="","Malformed persisted/wire color uses original artwork");
+var encoded = armed.WithColor("#6BC24A").Encode();
+Check(HeroCostumeSelection.Decode(HeroKind.Super,encoded).SameAs(armed.WithColor("#6BC24A")),"All three parts and color round-trip together");
+Check(HeroCostumeSelection.Decode(HeroKind.Super,"unknown:skin|unknown:hat|unknown:visor|#CC8811").Skin=="unknown:skin","Unknown pack IDs remain available for peer-local fallback");
+foreach(var malformed in new[]{"",encoded+"|extra",new string('x',321)})
+    Check(HeroCostumeSelection.Decode(HeroKind.Super,malformed).SameAs(originalChoice),"Truncated/oversize or extra wire fields fall back safely");
+Check(HeroCostumeSelection.FromWire(HeroKind.Super,armed.Skin,armed.Hat,armed.Visor).Color=="","V3/V4 requests retain original role colors");
+var green = ((byte)40,(byte)210,(byte)80);
+Check(HeroCostumeColor.Tint(HeroKind.Super,10,20,230,green)==green,"Blue suit adopts the selected RGB");
+Check(HeroCostumeColor.Tint(HeroKind.Evil,75,75,75,green)==green,"Evil gray suit adopts the same selected RGB");
+foreach(var fixedPixel in new[]{((byte)0,(byte)0,(byte)0),((byte)240,(byte)20,(byte)10),((byte)245,(byte)220,(byte)30),((byte)60,(byte)190,(byte)230),((byte)190,(byte)50,(byte)220)})
+    foreach(var kind in new[]{HeroKind.Super,HeroKind.Evil}) Check(HeroCostumeColor.Tint(kind,fixedPixel.Item1,fixedPixel.Item2,fixedPixel.Item3,green)==fixedPixel,"Outlines, red cape, gold trim, cyan visor and purple accents retain their colors");
+Check(HeroCostumeCatalog.TransformationColor(player)=="","Appearance cleanup leaves no player color override");
+var otherPlayer = new PlayerControl();
+using(var first=HeroAppearanceColor.Begin(player,"#111111"))
+{
+    Check(HeroCostumeCatalog.TransformationColor(player)=="#111111" && HeroCostumeCatalog.TransformationColor(otherPlayer)=="","Color scope belongs to one player");
+    using(var second=HeroAppearanceColor.Begin(player,"#222222")) Check(HeroCostumeCatalog.TransformationColor(player)=="#222222","Nested replacement uses new color");
+    Check(HeroCostumeCatalog.TransformationColor(player)=="#111111","Nested disposal restores previous color scope");
+}
+var oldScope=HeroAppearanceColor.Begin(player,"#333333");var newScope=HeroAppearanceColor.Begin(player,"#444444");
+oldScope.Dispose();newScope.Dispose();
+Check(HeroCostumeCatalog.TransformationColor(player)=="","Out-of-order disposal cannot resurrect stale color");
+using(var colored=HeroCostumeCatalog.CreateAppearance(player,HeroKind.Super,armed.WithColor("#3388CC")))
+    Check(HeroCostumeCatalog.TransformationColor(player)=="#3388CC","Costume factories and rendering share owner's selected color");
+Check(HeroCostumeCatalog.TransformationColor(player)=="","Throwing external cleanup still clears the color scope");
+Console.WriteLine("PASS hero colors: immutable drafts, part changes, strict color/wire validation, backward compatibility, suit-only tint, player isolation and normal-color restoration.");
+
 sealed class RecordingCostume : IHeroTransformationCostume
 {
     readonly List<string> events;readonly string name;readonly bool throwDispose;

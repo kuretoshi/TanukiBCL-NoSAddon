@@ -22,8 +22,14 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
         (message, _) => message.player.Role.GetAbility<HeroAbility>()?.Transform(message.sequence));
     private static readonly RemoteProcess<(Player player, int sequence, string word, string reading, string costume)> LegacyArmRpc = new("TanukiHeroSpeechArmV3",
         (message, _) => message.player.Role.GetAbility<HeroAbility>()?.BeginWait(message.sequence, message.word, message.reading, message.costume));
-    private static readonly RemoteProcess<(Player player, int sequence, string word, string reading, string skin, string hat, string visor)> ArmRpc = new("TanukiHeroSpeechArmV4",
+    private static readonly RemoteProcess<(Player player, int sequence, string word, string reading, string skin, string hat, string visor)> PartsArmRpc = new("TanukiHeroSpeechArmV4",
         (message, _) => message.player.Role.GetAbility<HeroAbility>()?.BeginWait(message.sequence, message.word, message.reading, message.skin, message.hat, message.visor));
+    // Keep a flat five-field tuple; eight-field ValueTuple nests Rest in NoS's serializer.
+    private static readonly RemoteProcess<(Player player, int sequence, string word, string reading, string appearance)> ArmRpc = new("TanukiHeroSpeechArmV5",
+        (message, _) => {
+            var ability = message.player.Role.GetAbility<HeroAbility>();
+            if (ability != null) ability.BeginWait(message.sequence, message.word, message.reading, HeroCostumeSelection.Decode(ability.kind, message.appearance));
+        });
     private static int nextSequence;
     public static void EnsureRpcRegistered() { }
     private readonly HeroKind kind;
@@ -75,9 +81,11 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
         if (!Eligible || !MyPlayer.CanMove || !HeroSpeechHost.ReadyFor(MyPlayer.PlayerId) || state.Waiting || state.Active) return;
         var words = HeroPhraseSettings.WordsFor(kind);
         var appearance = HeroCostumeWardrobe.Selected(kind);
-        ArmRpc.Invoke((MyPlayer, ++nextSequence, words[0], words.Length > 1 ? words[1] : "", appearance.Skin, appearance.Hat, appearance.Visor));
+        ArmRpc.Invoke((MyPlayer, ++nextSequence, words[0], words.Length > 1 ? words[1] : "", appearance.Encode()));
     }
     private void BeginWait(int sequence, string word, string reading, string costumeId, string hatId = "", string visorId = "")
+        => BeginWait(sequence, word, reading, HeroCostumeSelection.FromWire(kind, costumeId, hatId, visorId));
+    private void BeginWait(int sequence, string word, string reading, HeroCostumeSelection selection)
     {
         if (!Eligible || sequence <= armedSequence) return;
         if (!HeroTransformPhrase.TryCreate(word, reading, out var words)) return;
@@ -85,7 +93,7 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
         speechWords = words;
         // Capture the owner's choice with this request. A host recognising Web/mobile
         // speech must never substitute the host's own wardrobe preference.
-        armedCostume = HeroCostumeSelection.FromWire(kind, costumeId, hatId, visorId);
+        armedCostume = selection;
         armedSequence = sequence;
         speechExpiry = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + (long)(state.Duration * 1000);
         if (AmOwner)
