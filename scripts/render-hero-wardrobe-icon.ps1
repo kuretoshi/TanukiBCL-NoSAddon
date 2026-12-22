@@ -10,6 +10,13 @@ $bitmap = New-Object Drawing.Bitmap 1024,1024,([Drawing.Imaging.PixelFormat]::Fo
 $graphics = [Drawing.Graphics]::FromImage($bitmap)
 $graphics.Clear([Drawing.Color]::Transparent)
 $graphics.SmoothingMode = [Drawing.Drawing2D.SmoothingMode]::AntiAlias
+# Honor source SVG coordinates so native-proportion studies can use their own units.
+$taskViewBox = $svg.DocumentElement.GetAttribute('viewBox') -split '[,\s]+' | Where-Object { $_ -ne '' }
+if ($taskViewBox.Count -ne 4) { throw 'Expected a four-number SVG viewBox.' }
+$taskBox = @($taskViewBox | ForEach-Object { [single]::Parse($_,[Globalization.CultureInfo]::InvariantCulture) })
+if ($taskBox[2] -le 0 -or $taskBox[3] -le 0) { throw 'SVG viewBox must have positive dimensions.' }
+$graphics.ScaleTransform((1024/$taskBox[2]),(1024/$taskBox[3]))
+$graphics.TranslateTransform(-$taskBox[0],-$taskBox[1])
 try {
     foreach ($element in $svg.DocumentElement.ChildNodes) {
         if ($element.NodeType -ne [Xml.XmlNodeType]::Element) { continue }
