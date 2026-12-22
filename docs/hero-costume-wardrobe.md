@@ -33,3 +33,5 @@ TanukiBCL.Roles.HeroCostumeCatalog.RegisterMoreCosmic(
 専用ページの表示中は、通常ページが毎フレーム有効化するプレビュー・装備ボタン等を非表示に保ちます。衣装カードの上端は役職切り替えボタンの下から配置します。
 
 ワードローブ専用アイコンは `docs/artwork/hero-wardrobe-icon.svg` を手作業で作成しています。胴体と手の間に透過の隙間を設け、黒の外周線を128座標に対して4.5幅（1024px換算で36px）で描いています。頭・胴体・短い脚とバイザーの比率は、ゲーム本体の `ClassicIdle`（Sprite2187）を基準に再描画し、一律の倍率で配置しています。`powershell.exe -NoProfile -File scripts/render-hero-wardrobe-icon.ps1` で256pxの透過PNGを再生成できます。外部API・画像モデルは使いません。役職一覧の既存ヒーローアイコンには影響しません。
+
+手はインストール済みNoSの `Nebula.Resources.EmoteHand.png` の握り拳フレームを使用しています。透過余白を切り詰め、形状を変えずに青のマテリアル色を適用した `docs/artwork/hero-hand-nos.png` をSVGから参照します。出典と切り出し範囲は `hero-hand-nos.json` に記録しています。手の表示高は約27/128で、元の小さい手より大きくしています。

@@ -1,0 +1,28 @@
+{
+  "source": "Installed NoS BepInEx/nebula/Nebula.dll",
+  "resource": "Nebula.Resources.EmoteHand.png",
+  "sourceSize": [
+    128,
+    200
+  ],
+  "cell": [
+    0,
+    0,
+    64,
+    100
+  ],
+  "trim": [
+    5,
+    21,
+    60,
+    81
+  ],
+  "handSize": [
+    55,
+    60
+  ],
+  "operation": "Extract original fist frame, trim transparent padding and apply hero blue material colors; no shape redraw",
+  "sourceSha256": "3b4dad24ae96e45f11f4e4db447d388fdaa1d163e12bb4faa315e4dd5452cf97",
+  "nativeUsage": "GoodEmote initial Hand.GetSprite(0), 100 pixels/unit; animated NoS hand scales1.4",
+  "output": "hero-hand-nos.png"
+}

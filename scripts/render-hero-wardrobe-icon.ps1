@@ -20,6 +20,28 @@ $graphics.TranslateTransform(-$taskBox[0],-$taskBox[1])
 try {
     foreach ($element in $svg.DocumentElement.ChildNodes) {
         if ($element.NodeType -ne [Xml.XmlNodeType]::Element) { continue }
+        if ($element.LocalName -eq 'image') {
+            $taskImagePath = [IO.Path]::GetFullPath((Join-Path (Split-Path $source -Parent) $element.GetAttribute('href')))
+            if ([IO.Path]::GetDirectoryName($taskImagePath) -ne [IO.Path]::GetFullPath((Split-Path $source -Parent))) { throw 'SVG images must be local artwork siblings.' }
+            $taskX = [single]::Parse($element.x,[Globalization.CultureInfo]::InvariantCulture)
+            $taskY = [single]::Parse($element.y,[Globalization.CultureInfo]::InvariantCulture)
+            $taskW = [single]::Parse($element.width,[Globalization.CultureInfo]::InvariantCulture)
+            $taskH = [single]::Parse($element.height,[Globalization.CultureInfo]::InvariantCulture)
+            [Drawing.PointF[]]$taskDest = @((New-Object Drawing.PointF $taskX,$taskY),(New-Object Drawing.PointF ($taskX+$taskW),$taskY),(New-Object Drawing.PointF $taskX,($taskY+$taskH)))
+            if ($element.HasAttribute('transform')) {
+                if ($element.transform -notmatch '^matrix\(([^)]+)\)$') { throw 'Unsupported SVG image transform.' }
+                $taskValues = @($Matches[1] -split '[,\s]+' | Where-Object { $_ -ne '' } | ForEach-Object { [single]::Parse($_,[Globalization.CultureInfo]::InvariantCulture) })
+                if ($taskValues.Count -ne 6) { throw 'Expected six SVG image matrix values.' }
+                $taskMatrix = New-Object Drawing.Drawing2D.Matrix $taskValues[0],$taskValues[1],$taskValues[2],$taskValues[3],$taskValues[4],$taskValues[5]
+                try { $taskMatrix.TransformPoints($taskDest) } finally { $taskMatrix.Dispose() }
+            }
+            $taskHandImage = [Drawing.Image]::FromFile($taskImagePath)
+            try {
+                $graphics.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+                $graphics.DrawImage($taskHandImage,$taskDest)
+            } finally { $taskHandImage.Dispose() }
+            continue
+        }
         $path = New-Object Drawing.Drawing2D.GraphicsPath
         try {
             if ($element.LocalName -eq 'ellipse') {
