@@ -1,7 +1,7 @@
 "role.tanukiMegaphone.name" : "Megaphone Laser"
 "role.tanukiMegaphone.short" : "ML"
 "role.tanukiMegaphone.blurb" : "Charge your voice and blast!"
-"role.tanukiMegaphone.doc" : "An Impostor who charges voice energy while stationary and can aim during the charge. Fires automatically when time expires. More energy makes the wall-piercing beam wider. Silence or disconnected BCL still fires a thin beam. Meetings and death cancel the charge. Voice levels use a 0-100 scale: lower values respond to quieter voices; higher values require louder voices."
+"role.tanukiMegaphone.doc" : "An Impostor who charges voice energy to fire a wall-piercing beam.<br>Press the ability button, aim and speak. You cannot move while charging; the beam fires automatically when time runs out.<br>More energy makes the beam wider. Silence still produces a very thin beam. Meetings and death cancel the charge."
 "options.role.tanukiMegaphone.detail" : "Charge voice energy and fire a wall-piercing beam."
 "options.role.tanukiMegaphone.cooldown" : "Fire cooldown"
 "options.role.tanukiMegaphone.charge" : "Charge time limit"
