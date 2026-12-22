@@ -33,15 +33,73 @@ public static class HeroCostumeWardrobe
     }
     private static void AddMenu(PlayerCustomizationMenu __instance)
     {
-        if (!InLobby || __instance.transform.Find("TanukiHeroCostumeMenu") != null) return;
-        // Keep the normal inventory tabs and saved outfit intact. Place this below the preview.
-        float x = -3.4f;
-        var preview = __instance.GetComponentsInChildren<PoolablePlayer>(true).FirstOrDefault();
-        if (preview != null) x = __instance.transform.InverseTransformPoint(preview.transform.position).x;
-        var screen = MetaScreen.GenerateScreen(new Vector2(3.5f, .6f), __instance.transform, new Vector3(x, -2.35f, -30f), false, false, false);
-        screen.gameObject.name = "TanukiHeroCostumeMenu";
-        screen.SetWidget(NebulaAPI.GUI.RawButton(GUIAlignment.Center, Attribute(3.1f), T("open"), _ => Open(__instance.transform), margin: .12f), out _);
-        BindButtons(screen.gameObject);
+        if (!InLobby || __instance.GetComponentsInChildren<PassiveButton>(true).Any(b => b.name == "TanukiHeroCostumeMenu")) return;
+        var tabs = __instance.Tabs.ToArray().Where(t => t.Button != null && t.Tab != null)
+            .OrderBy(t => t.Button.transform.position.x).ToArray();
+        int petIndex = Array.FindIndex(tabs, t => t.Tab.TryCast<PetsTab>() != null);
+        if (petIndex < 0) return;
+        var buttons = tabs.Select(t => t.Button.GetComponentInParent<PassiveButton>()).ToArray();
+        if (buttons.Any(b => b == null) || buttons.Select(b => b.GetInstanceID()).Distinct().Count() != buttons.Length) return;
+        var parent = buttons[petIndex].transform.parent;
+        if (parent == null) return;
+        var centers = buttons.Select(b => parent.InverseTransformPoint(b.transform.position)).ToArray();
+        float parentScale = Math.Max(.001f, Math.Abs(parent.lossyScale.x));
+        float width = tabs.Max(t => t.Button.bounds.size.x / parentScale);
+        if (!HeroWardrobeTabLayout.TryInsert(centers.Select(p => p.x).ToArray(), petIndex, width, out var positions, out float scale)) return;
+
+        // Clone the native tab cell for its border/click area, but replace all native
+        // callbacks so the hero icon cannot also open/equip the pet tab.
+        var template = buttons[petIndex];
+        var originalRenderers = template.GetComponentsInChildren<SpriteRenderer>(true).ToArray();
+        int frameIndex = Array.FindIndex(originalRenderers, r => r.GetInstanceID() == tabs[petIndex].Button.GetInstanceID());
+        if (frameIndex < 0) return;
+        var icon = UnityEngine.Object.Instantiate(template.gameObject, parent);
+        icon.name = "TanukiHeroCostumeMenu";
+        var renderers = icon.GetComponentsInChildren<SpriteRenderer>(true);
+        for (int i = 0; i < renderers.Length; i++) renderers[i].enabled = i == frameIndex;
+        foreach (var text in icon.GetComponentsInChildren<TMPro.TextMeshPro>(true)) text.enabled = false;
+        foreach (var rollover in icon.GetComponentsInChildren<ButtonRolloverHandler>(true)) rollover.enabled = false;
+        var frame = renderers[frameIndex];
+        var normal = frame.color;
+        var highlighted = new UnityEngine.Color(.3f, .8f, .85f, 1);
+        var art = new GameObject("HeroCostumeIcon");
+        art.layer = icon.layer;
+        art.transform.SetParent(frame.transform, false);
+        var picture = art.AddComponent<SpriteRenderer>();
+        picture.sprite = VoiceRoleIcons.SuperHeroSprite;
+        picture.sortingLayerID = frame.sortingLayerID;
+        picture.sortingOrder = frame.sortingOrder + 1;
+        picture.maskInteraction = frame.maskInteraction;
+        // Sliced native borders can have a different size from their atlas sprite.
+        var size = new Vector2(frame.bounds.size.x / Math.Max(.001f, Math.Abs(frame.transform.lossyScale.x)),
+            frame.bounds.size.y / Math.Max(.001f, Math.Abs(frame.transform.lossyScale.y)));
+        float diameter = Math.Min(size.x, size.y) * .76f;
+        float imageScale = diameter / Math.Max(.01f, Math.Max(picture.sprite.bounds.size.x, picture.sprite.bounds.size.y));
+        art.transform.localScale = Vector3.one * imageScale;
+        var center = frame.transform.InverseTransformPoint(frame.bounds.center);
+        art.transform.localPosition = new Vector3(center.x, center.y, -.02f);
+        var button = icon.GetComponent<PassiveButton>();
+        button.OnClick = new UnityEngine.UI.Button.ButtonClickedEvent();
+        button.OnMouseOver = new UnityEngine.Events.UnityEvent();
+        button.OnMouseOut = new UnityEngine.Events.UnityEvent();
+        button.OnClick.AddListener(() => Open(__instance.transform));
+        button.OnMouseOver.AddListener(() => {
+            frame.color = highlighted;
+            NebulaManager.Instance.SetHelpWidget(null, NebulaAPI.GUI.RawText(GUIAlignment.Center, Attribute(3.5f), T("open")));
+        });
+        button.OnMouseOut.AddListener(() => { frame.color = normal; NebulaManager.Instance.SetHelpWidget(null, (GUIWidget?)null); });
+        button.ClickMask = null;
+        button.Colliders = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<Collider2D>(icon.GetComponentsInChildren<Collider2D>(true).ToArray());
+        icon.transform.localPosition = new Vector3(positions[petIndex + 1], centers[petIndex].y, centers[petIndex].z);
+        icon.transform.localScale *= scale;
+        for (int i = 0; i < buttons.Length; i++)
+        {
+            int slot = i <= petIndex ? i : i + 1;
+            buttons[i].transform.position = parent.TransformPoint(new Vector3(positions[slot], centers[i].y, centers[i].z));
+            buttons[i].transform.localScale *= scale;
+        }
+        // This is a launcher, not an InventoryTab: existing tab indices keep their meaning.
+        __instance.ControllerSelectable?.Add(button);
     }
     public static void Open(Transform parent)
     {

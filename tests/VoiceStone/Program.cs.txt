@@ -163,3 +163,16 @@ Check(delivery.TryPlace(1, "猫", 115.99, deliveryPath, 0, 0, .5f, out _, 1) && 
 Check(delivery.Begin(2, "猫", 120, 8) && !delivery.TryPlace(2, "猫", 136, deliveryPath, 0, 0, .5f, out _, 1),
     "Peer delivery grace has a strict finite upper deadline");
 Console.WriteLine("PASS voice stone curved path: arc-length letter layout, bounded preview/RPC, fixed candidate, drawing deadline/retry/replay/cancellation");
+var mask = new byte[64 * 64];
+for(int y=10;y<54;y++) for(int x=12;x<52;x++) if(x<22 || y>43 || y<20) mask[x+y*64]=255;
+var rock = VoiceStoneRockPixels.Generate(mask,64,64);
+Check(rock.Length==mask.Length*4 && rock.SequenceEqual(VoiceStoneRockPixels.Generate(mask,64,64)),"Rock texture is bounded and deterministic");
+Check(Enumerable.Range(0,64).All(i=>rock[i*4+3]==0 && rock[((63*64)+i)*4+3]==0),"Transparent padding remains outside glyph");
+Check(rock[(32+32*64)*4+3]==0,"The letter's open center remains transparent");
+int visible=Enumerable.Range(0,mask.Length).Count(i=>rock[i*4+3]>127);
+Check(visible>500 && visible<1600,"Rock edging preserves the shape without making a rectangular block");
+var tones=Enumerable.Range(0,mask.Length).Where(i=>rock[i*4+3]>127).Select(i=>rock[i*4]).ToArray();
+Check(tones.Max()-tones.Min()>90,"Large rock facets and bevel highlights are visible");
+bool maskRejected=false;try{VoiceStoneRockPixels.Generate(new byte[1],64,64);}catch(ArgumentException){maskRejected=true;}
+Check(maskRejected,"Malformed glyph buffers are rejected");
+Console.WriteLine("PASS rock letters: transparent silhouette, interior holes, coarse facet contrast, stable edges and bounded buffers.");

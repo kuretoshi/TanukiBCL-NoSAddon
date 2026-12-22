@@ -26,3 +26,16 @@ MoreCosmic.AllHats.Clear();
 Check(HeroCostumeCatalog.Resolve(HeroKind.Evil,"example:dark").Id==HeroCostumeCatalog.DefaultEvil,"Removing a pack safely restores the default");
 Check(HeroCostumeCatalog.For(HeroKind.Super)[0].Id==HeroCostumeCatalog.DefaultSuper,"Default is always first");
 Console.WriteLine("PASS hero costume catalog: existing defaults, independent roles, external registration, unavailable packs, ID validation and factory failure fallback.");
+foreach(int count in new[]{6,7,9,12})
+{
+    var original=Enumerable.Range(0,count).Select(i=>-4f+i*8f/(count-1)).ToArray();
+    int pet=4;const float cell=1.1f;
+    Check(HeroWardrobeTabLayout.TryInsert(original,pet,cell,out var positions,out float scale),"Header layout accepts native and extended tab rows");
+    Check(positions.Length==count+1 && Math.Abs(positions[0]-original[0])<.001 && Math.Abs(positions[positions.Length-1]-original[original.Length-1])<.001,"Insertion keeps original toolbar endpoints");
+    Check(positions[pet]<positions[pet+1] && positions[pet+1]<positions[pet+2],"Hero icon sits directly after pets and before the next native tab");
+    Check(positions.Zip(positions.Skip(1)).All(p=>p.Second-p.First>=cell*scale),"Icon hit areas fit without overlap");
+    Check(scale>0 && scale<=1,"Toolbar only scales down to fit");
+}
+Check(!HeroWardrobeTabLayout.TryInsert(new float[]{0,float.NaN},0,1,out _,out _),"Nonfinite layout rejected");
+Check(!HeroWardrobeTabLayout.TryInsert(new float[]{0,0},0,1,out _,out _),"Coincident tabs rejected");
+Console.WriteLine("PASS wardrobe header: pet adjacency, original endpoints, extended rows and no overlapping icon cells.");

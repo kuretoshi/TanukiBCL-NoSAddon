@@ -33,7 +33,7 @@
 
 "options.role.tanukiNGWord.playerInput" : "All players enter an NG word at game start"
 "tanuki.ngInput.title" : "Choose an NG word"
-"tanuki.ngInput.hint" : "Enter a word for another player (2-32 characters per field; readings optional). At the time limit, missing words are filled from the word list."
+"tanuki.ngInput.hint" : "Choose a word for someone else (2-32 characters per field).<br>Readings are optional. Missing words are filled in when time runs out."
 "tanuki.ngInput.display" : "Display word"
 "tanuki.ngInput.reading" : "Reading (optional)"
 "tanuki.ngInput.alternative" : "Other reading (optional)"

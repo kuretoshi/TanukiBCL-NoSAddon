@@ -19,6 +19,7 @@ public sealed class VoiceStoneVisual : IDisposable
     private readonly List<BoxCollider2D> colliders = new();
     private readonly double expires;
     private VoiceStoneMaterial? stoneMaterial;
+    private readonly List<VoiceStoneRockGlyph> rockGlyphs = new();
     private Collider2D? localCollider;
     private bool? collisionIgnored;
     private bool exitGrace;
@@ -39,7 +40,6 @@ public sealed class VoiceStoneVisual : IDisposable
         expires = Time.unscaledTimeAsDouble + seconds;
         try
         {
-            stoneMaterial = new VoiceStoneMaterial(template);
             BuildSegments(path, origin);
             BuildLetters(template, word, characterWidth, path, origin, centers);
             foreach (var collider in colliders) collider.enabled = true;
@@ -82,10 +82,27 @@ public sealed class VoiceStoneVisual : IDisposable
             var center = centers[index++];
             float x = center.X - origin.X, y = center.Y - origin.Y;
             float z = y / 1000f;
+            try
+            {
+                var rock = VoiceStoneRockGlyph.Acquire(template, letter);
+                rockGlyphs.Add(rock);
+                for (int depth = 3; depth >= 1; depth--)
+                    RockLetter(rock.Sprite, glyphWidth, glyphHeight, new Vector3(x + depth * .018f, y - depth * .018f, z + depth * .008f), new Color(.3f, .32f, .35f));
+                RockLetter(rock.Sprite, glyphWidth, glyphHeight, new Vector3(x, y, z - .01f), Color.white);
+                continue;
+            }
+            catch (Exception ex) { NebulaAPI.Logging.NebulaLogger("TanukiVoiceStone").Error("Rock surface unavailable; using SDF text. " + ex); }
             for (int depth = 3; depth >= 1; depth--)
                 Letter(template, letter, glyphWidth, glyphHeight, new Vector3(x + depth * .018f, y - depth * .018f, z + depth * .008f), new Color(.65f, .68f, .7f), true);
             Letter(template, letter, glyphWidth, glyphHeight, new Vector3(x, y, z - .01f), Color.white, false);
         }
+    }
+    private void RockLetter(Sprite sprite, float width, float height, Vector3 position, Color color)
+    {
+        var obj = new GameObject("StoneRockLetter"); obj.layer = root.layer;
+        obj.transform.SetParent(root.transform, false); obj.transform.localPosition = position;
+        obj.transform.localScale = new Vector3(width / sprite.bounds.size.x, height / sprite.bounds.size.y, 1);
+        var renderer = obj.AddComponent<SpriteRenderer>(); renderer.sprite = sprite; renderer.color = color;
     }
     private void Letter(TextMeshPro template, string value, float width, float height, Vector3 position, Color color, bool side)
     {
@@ -96,7 +113,8 @@ public sealed class VoiceStoneVisual : IDisposable
         text.transform.localPosition = position;
         text.transform.localRotation = Quaternion.identity;
         text.transform.localScale = Vector3.one;
-        text.fontSharedMaterial = side ? stoneMaterial!.Side : stoneMaterial!.Face;
+        stoneMaterial ??= new VoiceStoneMaterial(template);
+        text.fontSharedMaterial = side ? stoneMaterial.Side : stoneMaterial.Face;
         text.text = value;
         text.richText = false;
         text.color = color;
@@ -160,5 +178,6 @@ public sealed class VoiceStoneVisual : IDisposable
         foreach (var collider in colliders) collider.enabled = false;
         UnityEngine.Object.Destroy(root);
         stoneMaterial?.Dispose(); stoneMaterial = null;
+        foreach (var glyph in rockGlyphs) glyph.Dispose(); rockGlyphs.Clear();
     }
 }

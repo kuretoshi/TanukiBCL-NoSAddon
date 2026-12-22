@@ -33,7 +33,7 @@
 
 "options.role.tanukiNGWord.playerInput" : "ゲーム開始時に全員がNGワードを入力する"
 "tanuki.ngInput.title" : "NGワードを決めてください"
-"tanuki.ngInput.hint" : "自分以外の誰かに配るワードを入力してください（各欄2〜32文字、読み方は任意）。時間切れの未確定分はリストから自動補完します。"
+"tanuki.ngInput.hint" : "自分以外の誰かに配るワードを入力してください。<br>各欄2〜32文字。読み方は任意です。時間切れの未確定分は自動補完します。"
 "tanuki.ngInput.display" : "表示するワード"
 "tanuki.ngInput.reading" : "読み方（任意）"
 "tanuki.ngInput.alternative" : "別の読み方（任意）"

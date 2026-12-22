@@ -12,11 +12,12 @@ internal sealed class VoiceStonePlacementPreview : IDisposable
     private readonly GameObject root;
     private readonly List<Material> materials = new();
     private VoiceStoneMaterial? stoneMaterial;
+    private readonly List<VoiceStoneRockGlyph> rockGlyphs = new();
     private readonly List<Glyph> glyphs = new();
     private readonly float characterWidth;
     private LineRenderer? line;
     private bool disposed;
-    private sealed record Glyph(TextMeshPro Text, float Width, float Height);
+    private sealed record Glyph(GameObject Node, float Width, float Height);
 
     public VoiceStonePlacementPreview(string word, float width)
     {
@@ -45,19 +46,28 @@ internal sealed class VoiceStonePlacementPreview : IDisposable
     {
         var template = PlayerControl.LocalPlayer?.cosmetics?.nameText;
         if (template == null || template.font == null) throw new InvalidOperationException("Stone preview text unavailable.");
-        stoneMaterial = new VoiceStoneMaterial(template);
         var elements = StringInfo.GetTextElementEnumerator(word);
         while (elements.MoveNext()) AddLetter(template, elements.GetTextElement());
     }
     private void AddLetter(TextMeshPro template, string value)
     {
+        try
+        {
+            var rock = VoiceStoneRockGlyph.Acquire(template, value); rockGlyphs.Add(rock);
+            var obj = new GameObject("StoneRockPreviewLetter"); obj.layer = root.layer; obj.transform.SetParent(root.transform, false);
+            var image = obj.AddComponent<SpriteRenderer>(); image.sprite = rock.Sprite; image.color = new Color(1, 1, 1, .8f);
+            glyphs.Add(new Glyph(obj, rock.Sprite.bounds.size.x, rock.Sprite.bounds.size.y)); obj.SetActive(false);
+            return;
+        }
+        catch (Exception ex) { Virial.NebulaAPI.Logging.NebulaLogger("TanukiVoiceStone").Error("Rock preview unavailable; using SDF text. " + ex); }
         var text = UnityEngine.Object.Instantiate(template, root.transform);
         for (int i = text.transform.childCount - 1; i >= 0; i--)
             UnityEngine.Object.Destroy(text.transform.GetChild(i).gameObject);
         text.name = "StonePreviewLetter";
         text.transform.localRotation = Quaternion.identity;
         text.transform.localScale = Vector3.one;
-        text.fontSharedMaterial = stoneMaterial!.Face;
+        stoneMaterial ??= new VoiceStoneMaterial(template);
+        text.fontSharedMaterial = stoneMaterial.Face;
         text.text = value;
         text.richText = false;
         text.color = new Color(1f, 1f, 1f, .8f);
@@ -73,8 +83,8 @@ internal sealed class VoiceStonePlacementPreview : IDisposable
         text.overflowMode = TextOverflowModes.Overflow;
         text.gameObject.SetActive(true);
         text.ForceMeshUpdate();
-        glyphs.Add(new Glyph(text, Math.Max(.01f, text.textBounds.size.x), Math.Max(.01f, text.textBounds.size.y)));
-        text.enabled = false;
+        glyphs.Add(new Glyph(text.gameObject, Math.Max(.01f, text.textBounds.size.x), Math.Max(.01f, text.textBounds.size.y)));
+        text.gameObject.SetActive(false);
     }
     public void SetPath(IReadOnlyList<VoiceStonePoint> path)
     {
@@ -87,10 +97,10 @@ internal sealed class VoiceStonePlacementPreview : IDisposable
         for (int i = 0; i < glyphs.Count; i++)
         {
             var glyph = glyphs[i];
-            glyph.Text.enabled = i < centers.Length;
-            if (!glyph.Text.enabled) continue;
-            glyph.Text.transform.position = new Vector3(centers[i].X, centers[i].Y, centers[i].Y / 1000f - .05f);
-            glyph.Text.transform.localScale = new Vector3(width / glyph.Width, Math.Min(.65f, width) / glyph.Height, 1);
+            glyph.Node.SetActive(i < centers.Length);
+            if (i >= centers.Length) continue;
+            glyph.Node.transform.position = new Vector3(centers[i].X, centers[i].Y, centers[i].Y / 1000f - .05f);
+            glyph.Node.transform.localScale = new Vector3(width / glyph.Width, Math.Min(.65f, width) / glyph.Height, 1);
         }
     }
     public void Dispose()
@@ -101,5 +111,6 @@ internal sealed class VoiceStonePlacementPreview : IDisposable
         foreach (var material in materials) UnityEngine.Object.Destroy(material);
         materials.Clear(); glyphs.Clear();
         stoneMaterial?.Dispose(); stoneMaterial = null;
+        foreach (var glyph in rockGlyphs) glyph.Dispose(); rockGlyphs.Clear();
     }
 }

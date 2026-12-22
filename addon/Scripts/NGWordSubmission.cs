@@ -152,7 +152,7 @@ public static class NGWordSubmission
     }
     private static TextAttribute Attr(float height = .4f) => new(NebulaAPI.GUI.GetAttribute(AttributeAsset.OptionsTitleHalf))
     { Font = NebulaAPI.GUI.GetFont(FontAsset.Gothic), Size = new(6f, height), Wrapping = true,
-      Alignment = Virial.Text.TextAlignment.Center, FontSize = new(1.5f, 1.2f, 1.5f) };
+      IsFlexible = false, Alignment = Virial.Text.TextAlignment.Center, FontSize = new(1.5f, 1.3f, 1.5f) };
     private static string TimerText()
     {
         int remaining = preview ? (NGWord.InputTimeSeconds == 0 ? -1 : NGWord.InputTimeSeconds * 1000) : round?.RemainingMilliseconds(Now) ?? -1;
@@ -162,7 +162,7 @@ public static class NGWordSubmission
     {
         var parent = UnityHelper.FindCamera(LayerMask.NameToLayer("UI"))?.transform;
         if (parent == null) return;
-        window = MetaScreen.GenerateWindow(new Vector2(6.8f, 4.2f), parent, Vector3.zero, true, false, withCloseButton: false);
+        window = MetaScreen.GenerateWindow(new Vector2(6.8f, 4.9f), parent, Vector3.zero, true, false, withCloseButton: false);
         // MetaScreen normally dims the scene; the pre-game entry screen is opaque.
         var black = window.transform.parent.Find("BlackScreen")?.GetComponent<SpriteRenderer>();
         if (black != null) black.color = UnityEngine.Color.black;
@@ -183,23 +183,29 @@ public static class NGWordSubmission
                 new Virial.Compat.Vector2(.5f, .5f), out _);
             return;
         }
-        var label = new TextAttribute(Attr()) { Size = new(2f, .45f), FontSize = new(1.3f, 1.1f, 1.3f) };
+        var label = new TextAttribute(Attr()) { Size = new(1.9f, .4f), FontSize = new(1.3f) };
         GUIWidget Input(string key, string current, Action<string> change) => NebulaAPI.GUI.HorizontalHolder(GUIAlignment.Center,
             NebulaAPI.GUI.RawText(GUIAlignment.Center, label, T(key)),
-            new GUITextField(GUIAlignment.Center, new(4f, .45f))
+            NebulaAPI.GUI.HorizontalMargin(.15f),
+            new GUITextField(GUIAlignment.Center, new(3.85f, .4f))
             { DefaultText = current, MaxLines = 1, FontSize = 1.7f, IsSharpField = false, WithMaskMaterial = false,
               LostFocusAction = value => change(value) });
         window.SetWidget(NebulaAPI.GUI.VerticalHolder(GUIAlignment.Center,
-            NebulaAPI.GUI.RawText(GUIAlignment.Center, Attr(), T("title")),
-            NebulaAPI.GUI.RealtimeText(GUIAlignment.Center, Attr(.35f), TimerText, 10),
-            NebulaAPI.GUI.RawText(GUIAlignment.Center, Attr(.7f), T("hint")),
+            NebulaAPI.GUI.VerticalMargin(.15f),
+            NebulaAPI.GUI.RawText(GUIAlignment.Center, Attr(.3f), T("title")),
+            NebulaAPI.GUI.RealtimeText(GUIAlignment.Center, Attr(.28f), TimerText, 10),
+            NebulaAPI.GUI.RawText(GUIAlignment.Center, Attr(.55f), T("hint")),
+            NebulaAPI.GUI.VerticalMargin(.06f),
             Input("display", draft, value => draft = value),
             Input("reading", reading, value => reading = value),
             Input("alternative", alternative, value => alternative = value),
-            NebulaAPI.GUI.RawButton(GUIAlignment.Center, Attr(), T("confirm"), _ => Confirm()),
-            NebulaAPI.GUI.RealtimeText(GUIAlignment.Center, Attr(.65f), () =>
-                (preview ? (error.Length > 0 ? error : T("previewHint")) : T("progress") + (round?.Confirmed ?? 0) + "/" + (round?.Count ?? 0) + "\n" +
-                (round != null && PlayerControl.LocalPlayer != null && round.HasSubmitted(PlayerControl.LocalPlayer.PlayerId) ? T("waiting") : error)), 20)),
+            NebulaAPI.GUI.RawButton(GUIAlignment.Center, Attr(.32f), T("confirm"), _ => Confirm(), margin: .12f),
+            NebulaAPI.GUI.RealtimeText(GUIAlignment.Center, Attr(.26f), () =>
+                preview ? "" : T("progress") + (round?.Confirmed ?? 0) + "/" + (round?.Count ?? 0), 20),
+            // Reserve this space even while error is empty. Realtime text does not relayout its holder.
+            NebulaAPI.GUI.RealtimeText(GUIAlignment.Center, Attr(.52f), () =>
+                preview && error.Length == 0 ? T("previewHint") : error, 20),
+            NebulaAPI.GUI.VerticalMargin(.15f)),
             new Virial.Compat.Vector2(.5f, .5f), out _);
     }
     private static void Confirm()
