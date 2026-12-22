@@ -12,3 +12,4 @@
 "tanuki.heroCostume.dedicatedHint" : "ヒーロー専用衣装のみ。対応アドオンで追加できます。"
 "tanuki.heroCostume.color" : "色"
 "tanuki.heroCostume.originalColor" : "デフォルト"
+"tanuki.heroCostume.invalidColor" : "#RRGGBB形式で色コードを入力してください。"

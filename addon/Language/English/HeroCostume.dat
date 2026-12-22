@@ -12,3 +12,4 @@
 "tanuki.heroCostume.dedicatedHint" : "Hero outfits only. Compatible addons can add parts."
 "tanuki.heroCostume.color" : "Color"
 "tanuki.heroCostume.originalColor" : "Default"
+"tanuki.heroCostume.invalidColor" : "Enter a color code in #RRGGBB format."

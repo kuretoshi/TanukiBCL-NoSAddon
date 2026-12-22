@@ -26,6 +26,10 @@ internal static class HeroCostumeWardrobePage
         internal int Index;
         internal float Width, Height;
         internal PoolablePlayer? Preview;
+        internal HeroWardrobeColorPicker? Picker;
+        internal string ShownColor = "";
+        internal readonly List<(SpriteRenderer renderer, HeroPartSprites.Frame frame, HeroPartSprites.Lease lease)> PreviewSprites = new();
+        internal readonly List<SpriteRenderer> AdaptiveSprites = new();
         internal readonly List<HeroPartSprites.Lease> Sprites = new();
         internal readonly List<(GameObject obj, bool active)> Hidden = new();
         internal (SpriteRenderer renderer, bool enabled)[] Frames = Array.Empty<(SpriteRenderer, bool)>();
@@ -96,15 +100,17 @@ internal static class HeroCostumeWardrobePage
     private static void DrawContent(Page page)
     {
         if (page.Content != null) { page.Content.SetActive(false); UnityEngine.Object.Destroy(page.Content); }
+        ReleasePreview(page);
         foreach (var sprite in page.Sprites) sprite.Dispose(); page.Sprites.Clear();
         page.Content = new GameObject("HeroCostumeContent"); page.Content.layer = page.Root.layer;
         page.Content.transform.SetParent(page.Root.transform, false);
         page.Preview = null;
+        page.ShownColor = page.Draft.Color;
         float w = page.Width, h = page.Height;
         float leftWidth = w * .54f, leftX = -w * .22f, rightX = w * .29f;
-        Widget(page, NebulaAPI.GUI.RawText(GUIAlignment.Left, new TextAttribute(Text(leftWidth, .5f)) { FontSize = new(3.3f, 3f, 3.3f) }, T("title")), -w * .24f, h * .5f - .35f, leftWidth, .5f);
+        if (!page.ColorMode) Widget(page, NebulaAPI.GUI.RawText(GUIAlignment.Left, new TextAttribute(Text(leftWidth, .5f)) { FontSize = new(3.3f, 3f, 3.3f) }, T("title")), -w * .24f, h * .5f - .35f, leftWidth, .5f);
         Widget(page, NebulaAPI.GUI.HorizontalHolder(GUIAlignment.Center,
-            RoleButton(HeroKind.Super), RoleButton(HeroKind.Evil)), leftX, h * .5f - 1f, leftWidth, .45f);
+            RoleButton(HeroKind.Super), RoleButton(HeroKind.Evil)), leftX, h * .5f - (page.ColorMode ? .25f : 1f), leftWidth, .45f);
         GUIWidget RoleButton(HeroKind kind) => NebulaAPI.GUI.RawButton(GUIAlignment.Center, Text(leftWidth * .45f, .35f),
             (page.Kind == kind ? "● " : "") + HeroCostumeWardrobe.Role(kind), _ => {
                 page.Kind = kind; page.Draft = HeroCostumeWardrobe.Selected(kind); page.Index = 0; Draw(page);
@@ -113,12 +119,9 @@ internal static class HeroCostumeWardrobePage
             (!page.ColorMode && page.Slot == slot ? "● " : "") + HeroCostumeWardrobe.SlotName(slot), _ => { page.Slot = slot; page.ColorMode = false; page.Index = 0; Draw(page); }, margin: .04f);
         Widget(page, NebulaAPI.GUI.HorizontalHolder(GUIAlignment.Center, SlotButton(HeroCostumeSlot.Hat), SlotButton(HeroCostumeSlot.Skin), SlotButton(HeroCostumeSlot.Visor),
             NebulaAPI.GUI.RawButton(GUIAlignment.Center, Text(leftWidth * .21f,.32f), (page.ColorMode ? "● " : "") + T("color"), _ => { page.ColorMode = true; page.Index = 0; Draw(page); }, margin:.04f)),
-            leftX, h * .5f - 1.5f, leftWidth, .42f);
+            leftX, h * .5f - (page.ColorMode ? .8f : 1.5f), leftWidth, .42f);
         var options = page.ColorMode ? Array.Empty<HeroCostumeOption>() : HeroCostumeCatalog.For(page.Kind, page.Slot);
-        // Use the game's palette, including NoS palette extensions, without
-        // changing PlayerPrefs or the player's ordinary network ColorId.
-        var colors = new[] { "" }.Concat(Palette.PlayerColors.ToArray().Select(c => $"#{c.r:X2}{c.g:X2}{c.b:X2}")).Distinct().ToArray();
-        int length = page.ColorMode ? colors.Length : options.Length;
+        int length = options.Length;
         int count = Math.Max(1, (length + PerPage - 1) / PerPage);
         page.Index = Math.Clamp(page.Index, 0, count - 1);
         float cellWidth = leftWidth / Columns, cellHeight = Math.Max(.45f, Math.Min(1.25f, (h - 3f) / Rows));
@@ -128,17 +131,6 @@ internal static class HeroCostumeWardrobePage
         for (int i = 0; i < Math.Min(PerPage, length - page.Index * PerPage); i++)
         {
             float x = leftX + (i % Columns - 1) * cellWidth, y = gridTop - (i / Columns + .5f) * cellHeight;
-            if (page.ColorMode)
-            {
-                string value = colors[page.Index * PerPage+i];
-                string name = value.Length == 0 ? T("originalColor") : value;
-                string mark = value == equipped.Color ? "✓ " : value == page.Draft.Color ? "● " : "";
-                Widget(page,NebulaAPI.GUI.RawButton(GUIAlignment.Center,Text(cellWidth-.2f,cellHeight-.16f),"",_ => { page.Draft = page.Draft.WithColor(value); Draw(page); },margin:.03f),x,y,cellWidth,cellHeight);
-                Widget(page,NebulaAPI.GUI.RawText(GUIAlignment.Center,new TextAttribute(Text(cellWidth-.2f,.4f)) { FontSize = new(4f,3.5f,4f) },
-                    "<color="+(value.Length == 0 ? "#FFFFFF" : value)+">■</color>"),x,y+.08f,cellWidth,.4f);
-                Widget(page,NebulaAPI.GUI.RawText(GUIAlignment.Center,new TextAttribute(Text(cellWidth-.2f,.28f)) { FontSize = new(1.6f,1.3f,1.6f) },mark+name),x,y-cellHeight*.33f,cellWidth,.28f);
-                continue;
-            }
             var option = options[page.Index * PerPage + i];
             var cell = Widget(page, NebulaAPI.GUI.RawButton(GUIAlignment.Center, Text(cellWidth - .2f, cellHeight - .16f), "", _ => {
                 page.Draft = page.Draft.With(page.Slot, option.Id); Draw(page);
@@ -163,7 +155,7 @@ internal static class HeroCostumeWardrobePage
                 NebulaAPI.GUI.RawButton(GUIAlignment.Center, Text(.7f), "←", _ => { page.Index = (page.Index + count - 1) % count; Draw(page); }),
                 NebulaAPI.GUI.RawText(GUIAlignment.Center, Text(1f), (page.Index + 1) + " / " + count),
                 NebulaAPI.GUI.RawButton(GUIAlignment.Center, Text(.7f), "→", _ => { page.Index = (page.Index + 1) % count; Draw(page); })), leftX, -h * .5f + .55f, leftWidth, .5f);
-        Widget(page, NebulaAPI.GUI.RawText(GUIAlignment.Center, new TextAttribute(Text(leftWidth, .3f)) { FontSize = new(1.5f, 1.3f, 1.5f) }, T("dedicatedHint")),
+        if (!page.ColorMode) Widget(page, NebulaAPI.GUI.RawText(GUIAlignment.Center, new TextAttribute(Text(leftWidth, .3f)) { FontSize = new(1.5f, 1.3f, 1.5f) }, T("dedicatedHint")),
             leftX, -h * .5f + .15f, leftWidth, .3f);
         var selected = HeroCostumeCatalog.Resolve(page.Kind, HeroCostumeSlot.Skin, page.Draft.Skin);
         var preview = UnityEngine.Object.Instantiate(page.Menu.PreviewArea, page.Content.transform);
@@ -190,12 +182,13 @@ internal static class HeroCostumeWardrobePage
             {
                 var frame = HeroPartSprites.Get(page.Kind,slot,"Main:0");
                 if (frame == null) continue;
-                var lease = HeroPartSprites.Borrow(frame,page.Draft.Color); page.Sprites.Add(lease);
+                var lease = HeroPartSprites.Borrow(frame,page.Draft.Color);
                 var defaultLayer = new GameObject("PreviewDefault"+slot); defaultLayer.layer = page.Root.layer;
                 defaultLayer.transform.SetParent(preview.cosmetics.hat.FrontLayer.transform,false);
                 int order = slot == HeroCostumeSlot.Skin ? 0 : slot == HeroCostumeSlot.Hat ? 1 : 2;
                 defaultLayer.transform.localPosition = new Vector3(frame.X,frame.Y,-.001f*(order+1));
                 var sr = defaultLayer.AddComponent<SpriteRenderer>(); sr.sprite = lease.Sprite;
+                page.PreviewSprites.Add((sr,frame,lease));
                 sr.sharedMaterial = HatManager.Instance.DefaultShader;
                 sr.sortingLayerID = preview.cosmetics.hat.FrontLayer.sortingLayerID;
                 sr.sortingOrder = preview.cosmetics.hat.FrontLayer.sortingOrder+order;
@@ -212,19 +205,51 @@ internal static class HeroCostumeWardrobePage
             renderer.sortingLayerID = preview.cosmetics.hat.FrontLayer.sortingLayerID;
             renderer.sortingGroupOrder = preview.cosmetics.hat.FrontLayer.sortingGroupOrder;
             renderer.maskInteraction = SpriteMaskInteraction.None;
-            if (part.Adaptive) { renderer.sharedMaterial = preview.cosmetics.hat.FrontLayer.sharedMaterial; PlayerMaterial.SetColors(color, renderer); HeroAdaptiveColor.Apply(renderer,page.Draft.Color); }
+            if (part.Adaptive) { renderer.sharedMaterial = preview.cosmetics.hat.FrontLayer.sharedMaterial; PlayerMaterial.SetColors(color, renderer); HeroAdaptiveColor.Apply(renderer,page.Draft.Color); page.AdaptiveSprites.Add(renderer); }
         }
-        string summary = string.Join("\n", new[] { HeroCostumeSlot.Hat, HeroCostumeSlot.Skin, HeroCostumeSlot.Visor }.Select(slot =>
-            HeroCostumeWardrobe.SlotName(slot) + ": " + HeroCostumeCatalog.Name(HeroCostumeCatalog.Resolve(page.Kind, slot, page.Draft.Id(slot))))) + "\n" + T("color") + ": " + (page.Draft.Color.Length == 0 ? T("originalColor") : page.Draft.Color);
-        Widget(page, NebulaAPI.GUI.RawText(GUIAlignment.Center, new TextAttribute(Text(w * .38f, .95f, true)) { FontSize = new(2f, 1.8f, 2f) }, summary), rightX, -h * .5f + 1.3f, w * .4f, .95f);
-        Widget(page, NebulaAPI.GUI.RawButton(GUIAlignment.Center, Text(w * .26f, .5f), page.Draft.SameAs(equipped) ? T("equipped") : T("equip"), _ => {
+        string Summary() => string.Join("\n", new[] { HeroCostumeSlot.Hat, HeroCostumeSlot.Skin, HeroCostumeSlot.Visor }.Select(slot =>
+            HeroCostumeWardrobe.SlotName(slot) + ": " + HeroCostumeCatalog.Name(HeroCostumeCatalog.Resolve(page.Kind, slot, page.Draft.Id(slot))))) + "\n" + T("color") + ": " + (page.ShownColor.Length == 0 ? T("originalColor") : page.ShownColor);
+        Widget(page, NebulaAPI.GUI.RealtimeText(GUIAlignment.Center, new TextAttribute(Text(w * .38f, .95f, true)) { FontSize = new(2f, 1.8f, 2f) }, Summary,20), rightX, -h * .5f + 1.3f, w * .4f, .95f);
+        Widget(page, NebulaAPI.GUI.RawButton(GUIAlignment.Center, Text(w * .26f, .5f), "", _ => {
             HeroCostumeWardrobe.Equip(page.Kind, page.Draft); Draw(page);
         }, margin: .09f), rightX, -h * .5f + .5f, w * .3f, .7f);
+        Widget(page,NebulaAPI.GUI.RealtimeText(GUIAlignment.Center,Text(w*.26f,.5f),() => page.Draft.SameAs(HeroCostumeWardrobe.Selected(page.Kind)) ? T("equipped") : T("equip"),20),rightX,-h*.5f+.5f,w*.3f,.7f);
+        if (page.ColorMode)
+        {
+            page.Picker = new HeroWardrobeColorPicker(page.Content.transform,leftX-.35f,-.2f,HeroColorPickerGeometry.Diameter(leftWidth,h),page.Draft.Color,
+                (value,commit) => PreviewColor(page,value,commit));
+            GUIWidget ColorButton(string label, Action action) => NebulaAPI.GUI.RawButton(GUIAlignment.Center,
+                new TextAttribute(Text(leftWidth*.27f,.32f)) { FontSize = new(1.8f,1.5f,1.8f) },label,_ => action(),margin:.04f);
+            Widget(page,NebulaAPI.GUI.HorizontalHolder(GUIAlignment.Center,
+                ColorButton(T("originalColor"),() => page.Picker.Fixed("")),
+                ColorButton(NebulaAPI.Language.Translate("inventory.palette.catalogue"),() => page.Picker.OpenCatalogue()),
+                ColorButton(NebulaAPI.Language.Translate("inventory.palette.colorCode"),() => page.Picker.OpenCode(page.Kind))),leftX,-h*.5f+.3f,leftWidth,.42f);
+        }
         HeroCostumeWardrobe.BindButtons(page.Content);
         page.Menu.ControllerSelectable.Clear();
         foreach (var button in page.Navigation.Where(b => b != null && b.gameObject.activeInHierarchy)) page.Menu.ControllerSelectable.Add(button);
         foreach (var button in page.Content.GetComponentsInChildren<PassiveButton>(true)) page.Menu.ControllerSelectable.Add(button);
         Tick(page.Menu);
+    }
+    private static void PreviewColor(Page page, string value, bool commit)
+    {
+        if (commit) page.Draft = page.Draft.WithColor(value);
+        if (page.ShownColor == value) return;
+        page.ShownColor = value;
+        for (int i = 0; i < page.PreviewSprites.Count; i++)
+        {
+            var binding = page.PreviewSprites[i];
+            var lease = HeroPartSprites.Borrow(binding.frame,value);
+            binding.renderer.sprite = lease.Sprite; binding.lease.Dispose();
+            page.PreviewSprites[i] = (binding.renderer,binding.frame,lease);
+        }
+        foreach (var renderer in page.AdaptiveSprites)
+        { renderer.SetPropertyBlock(null); PlayerMaterial.SetColors(page.Preview!.ColorId,renderer); HeroAdaptiveColor.Apply(renderer,value); }
+    }
+    private static void ReleasePreview(Page page)
+    {
+        page.Picker?.Dispose(); page.Picker = null;
+        foreach (var binding in page.PreviewSprites) binding.lease.Dispose(); page.PreviewSprites.Clear(); page.AdaptiveSprites.Clear();
     }
     internal static void Leave(PlayerCustomizationMenu __instance)
     {
@@ -235,14 +260,16 @@ internal static class HeroCostumeWardrobePage
         __instance.ControllerSelectable.Clear();
         foreach (var button in page.Navigation) if (button != null) __instance.ControllerSelectable.Add(button);
         if (page.Root != null) { page.Root.SetActive(false); UnityEngine.Object.Destroy(page.Root); }
+        ReleasePreview(page);
         foreach (var sprite in page.Sprites) sprite.Dispose(); page.Sprites.Clear();
     }
     internal static void Tick(PlayerCustomizationMenu __instance)
     {
         foreach (var key in pages.Where(p => p.Value.Menu == null).Select(p => p.Key).ToArray())
-        { var expired = pages[key]; foreach (var sprite in expired.Sprites) sprite.Dispose(); if (expired.Root != null) UnityEngine.Object.Destroy(expired.Root); pages.Remove(key); }
+        { var expired = pages[key]; ReleasePreview(expired); foreach (var sprite in expired.Sprites) sprite.Dispose(); if (expired.Root != null) UnityEngine.Object.Destroy(expired.Root); pages.Remove(key); }
         if (!pages.TryGetValue(__instance.GetInstanceID(), out var page)) return;
         if (!HeroCostumeWardrobe.CanConfigure) { Leave(__instance); return; }
+        page.Picker?.Tick();
         // Vanilla Update reactivates the shared preview and equip controls. Keep
         // them hidden while this page owns the content area; restore only on Leave.
         foreach (var hidden in page.Hidden) if (hidden.obj != null && hidden.obj.activeSelf) hidden.obj.SetActive(false);

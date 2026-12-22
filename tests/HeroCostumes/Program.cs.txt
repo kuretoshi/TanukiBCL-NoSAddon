@@ -122,6 +122,24 @@ using(var colored=HeroCostumeCatalog.CreateAppearance(player,HeroKind.Super,arme
 Check(HeroCostumeCatalog.TransformationColor(player)=="","Throwing external cleanup still clears the color scope");
 Console.WriteLine("PASS hero colors: immutable drafts, part changes, strict color/wire validation, backward compatibility, suit-only tint, player isolation and normal-color restoration.");
 
+Check(HeroColorPickerGeometry.FromPoint(0,2.1f)==((byte)0,(byte)23),"NoS wheel hue zero points up and rim clamps to step 23");
+Check(HeroColorPickerGeometry.FromPoint(-2.1f,0).hue==16 && HeroColorPickerGeometry.FromPoint(0,-2.1f).hue==32 && HeroColorPickerGeometry.FromPoint(2.1f,0).hue==48,"NoS wheel hue orientation matches cardinal directions");
+Check(HeroColorPickerGeometry.FromPoint(0,0).distance==0,"White center uses radial step zero");
+Check(HeroColorPickerGeometry.FromPoint(float.MaxValue,float.MaxValue).distance==23,"Far outside coordinates clamp without overflow");
+Check(HeroColorPickerGeometry.FromPoint(float.NaN,0)==((byte)0,(byte)0),"Invalid pointer coordinates cannot propagate NaN");
+foreach(byte h in Enumerable.Range(0,64).Select(i=>(byte)i))
+{
+    var point=HeroColorPickerGeometry.ToPoint(h,23);
+    Check(Math.Abs(Math.Sqrt(point.x*point.x+point.y*point.y)-2.1*23/24)<.00001,"Cursor remains inside NoS wheel at every hue");
+}
+Check(HeroColorPickerGeometry.Brightness(-100)==0 && HeroColorPickerGeometry.Brightness(0)==.5f && HeroColorPickerGeometry.Brightness(100)==1,"Native vertical brightness mapping clamps at both ends");
+foreach(float height in new[]{3f,4.910969f,6f})
+{
+    float diameter=HeroColorPickerGeometry.Diameter(5.49f,height);
+    Check(diameter<=height-1.85f && diameter<=5.49f*.75f,"Wheel fits below role/slot buttons and above footer at supported heights");
+}
+Console.WriteLine("PASS native color picker: NoS orientation and quantization, cursor bounds, brightness endpoints, invalid pointers and responsive layout.");
+
 sealed class RecordingCostume : IHeroTransformationCostume
 {
     readonly List<string> events;readonly string name;readonly bool throwDispose;
