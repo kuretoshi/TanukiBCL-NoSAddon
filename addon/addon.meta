@@ -2,8 +2,8 @@
   "Id": "tanuki.bcl.roles",
   "Name": "タヌキ丼（タヌキのアドオン）",
   "Author": "kuretoshi",
-  "Description": "タヌキのベタクルと連動する役職・タスクを追加するアドオンです。<br>0.1.0-β32 / NoS Snapshot 26.11.27a以降 / 音声連携はv3.2.72以降、今回のNG読み判定・録音修正には通常版・Lite版・.NET版3.2.75とWeb・モバイル版3.75を使用 / NGワードの設定者をリザルト表示",
-  "Version": "0.1.0-β32",
-  "Build": 71,
+  "Description": "タヌキのベタクルと連動する役職・タスクを追加するアドオンです。<br>0.1.0-β33 / NoS Snapshot 26.11.27a以降 / ボイスストーンの共有登録辞書には通常版・Lite版・.NET版・Tauri版3.2.76 / 配役辞典の説明・Tipsを簡潔化",
+  "Version": "0.1.0-β33",
+  "Build": 72,
   "Dependency": []
 }
