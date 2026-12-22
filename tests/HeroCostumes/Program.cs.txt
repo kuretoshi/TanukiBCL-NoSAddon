@@ -1,0 +1,28 @@
+using TanukiBCL.Roles;
+using Nebula.Modules.Cosmetics;
+void Check(bool ok,string message) { if(!ok) throw new Exception(message); }
+var player=new PlayerControl();
+foreach(var kind in new[]{HeroKind.Super,HeroKind.Evil})
+{
+    Check(HeroCostumeCatalog.Resolve(kind,null).Id==HeroCostumeCatalog.DefaultId(kind),"No preference preserves current default");
+    using var current=HeroCostumeCatalog.Create(player,kind,"missing:outfit");
+    Check(HeroCostume.LastKind==kind,"Missing pack uses the same role's default");
+}
+Check(!HeroCostumeCatalog.Register(HeroKind.Super,HeroCostumeCatalog.DefaultSuper,"Overwrite",p=>new HeroCostume(p,HeroKind.Evil)),"Default cannot be replaced");
+foreach(var id in new[]{"","<pack>","PACK:test","a b",new string('a',97)})
+    Check(!HeroCostumeCatalog.Register(HeroKind.Super,id,"Invalid",p=>new HeroCostume(p,HeroKind.Super)),"Invalid external IDs rejected");
+Check(HeroCostumeCatalog.Register(HeroKind.Super,"example:blue","Blue Hero",p=>new HeroCostume(p,HeroKind.Super)),"External factory registered");
+Check(HeroCostumeCatalog.Resolve(HeroKind.Super,"example:blue").Id=="example:blue","Registered choice resolved");
+Check(HeroCostumeCatalog.Resolve(HeroKind.Evil,"example:blue").Id==HeroCostumeCatalog.DefaultEvil,"Other role's outfit is rejected");
+Check(!HeroCostumeCatalog.Register(HeroKind.Evil,"example:blue","Collision",p=>new HeroCostume(p,HeroKind.Evil)),"IDs are unique across roles");
+Check(HeroCostumeCatalog.Register(HeroKind.Super,"example:broken","Broken",p=>throw new InvalidOperationException()),"Failing factory can be isolated");
+using(var fallback=HeroCostumeCatalog.Create(player,HeroKind.Super,"example:broken")) Check(HeroCostume.LastKind==HeroKind.Super,"Broken factory falls back instead of ending transformation");
+Check(HeroCostumeCatalog.RegisterMoreCosmic(HeroKind.Evil,"example:dark","Dark Hero","pack_hat_1"),"External MoreCosmic pack registered before load");
+Check(HeroCostumeCatalog.Resolve(HeroKind.Evil,"example:dark").Id==HeroCostumeCatalog.DefaultEvil,"Unloaded assets cannot be selected");
+MoreCosmic.AllHats.Add("pack_hat_1",new());
+Check(HeroCostumeCatalog.For(HeroKind.Evil).Any(e=>e.Id=="example:dark"),"Loaded pack appears in wardrobe");
+using(var custom=HeroCostumeCatalog.Create(player,HeroKind.Evil,"example:dark")) Check(HeroCostume.Product=="pack_hat_1","Exact external product ID is used");
+MoreCosmic.AllHats.Clear();
+Check(HeroCostumeCatalog.Resolve(HeroKind.Evil,"example:dark").Id==HeroCostumeCatalog.DefaultEvil,"Removing a pack safely restores the default");
+Check(HeroCostumeCatalog.For(HeroKind.Super)[0].Id==HeroCostumeCatalog.DefaultSuper,"Default is always first");
+Console.WriteLine("PASS hero costume catalog: existing defaults, independent roles, external registration, unavailable packs, ID validation and factory failure fallback.");

@@ -20,13 +20,14 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
 {
     private static readonly RemoteProcess<(Player player, int sequence)> TransformRpc = new("TanukiHeroTransformV1",
         (message, _) => message.player.Role.GetAbility<HeroAbility>()?.Transform(message.sequence));
-    private static readonly RemoteProcess<(Player player, int sequence, string word, string reading)> ArmRpc = new("TanukiHeroSpeechArmV2",
-        (message, _) => message.player.Role.GetAbility<HeroAbility>()?.BeginWait(message.sequence, message.word, message.reading));
+    private static readonly RemoteProcess<(Player player, int sequence, string word, string reading, string costume)> ArmRpc = new("TanukiHeroSpeechArmV3",
+        (message, _) => message.player.Role.GetAbility<HeroAbility>()?.BeginWait(message.sequence, message.word, message.reading, message.costume));
     private static int nextSequence;
     public static void EnsureRpcRegistered() { }
     private readonly HeroKind kind;
     private readonly HeroRoleSettings settings;
     private string[] speechWords = new[] { "変身" };
+    private string armedCostume = "";
     private readonly HeroTransformState state = new();
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private HeroVisual? visual;
@@ -71,14 +72,17 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
     {
         if (!Eligible || !MyPlayer.CanMove || !HeroSpeechHost.ReadyFor(MyPlayer.PlayerId) || state.Waiting || state.Active) return;
         var words = HeroPhraseSettings.WordsFor(kind);
-        ArmRpc.Invoke((MyPlayer, ++nextSequence, words[0], words.Length > 1 ? words[1] : ""));
+        ArmRpc.Invoke((MyPlayer, ++nextSequence, words[0], words.Length > 1 ? words[1] : "", HeroCostumeWardrobe.SelectedId(kind)));
     }
-    private void BeginWait(int sequence, string word, string reading)
+    private void BeginWait(int sequence, string word, string reading, string costumeId)
     {
         if (!Eligible || sequence <= armedSequence) return;
         if (!HeroTransformPhrase.TryCreate(word, reading, out var words)) return;
         if (!state.Arm(Now, settings.WaitSeconds)) return;
         speechWords = words;
+        // Capture the owner's choice with this request. A host recognising Web/mobile
+        // speech must never substitute the host's own wardrobe preference.
+        armedCostume = HeroCostumeCatalog.ValidId(costumeId) ? costumeId : HeroCostumeCatalog.DefaultId(kind);
         armedSequence = sequence;
         speechExpiry = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + (long)(state.Duration * 1000);
         if (AmOwner)
@@ -104,7 +108,7 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
             MyPlayer.GainAttribute(PlayerAttributes.HiddenName, (float)state.Duration, false, 0, HiddenNameTag);
         }
         visual?.Dispose();
-        try { visual = new HeroVisual(MyPlayer, kind); }
+        try { visual = new HeroVisual(MyPlayer, kind, armedCostume); }
         catch (Exception ex)
         {
             NebulaAPI.Logging.NebulaLogger("TanukiHero").Error(ex.ToString());

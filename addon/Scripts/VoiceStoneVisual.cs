@@ -18,7 +18,7 @@ public sealed class VoiceStoneVisual : IDisposable
     private readonly GameObject root;
     private readonly List<BoxCollider2D> colliders = new();
     private readonly double expires;
-    private readonly List<Material> materials = new();
+    private VoiceStoneMaterial? stoneMaterial;
     private Collider2D? localCollider;
     private bool? collisionIgnored;
     private bool exitGrace;
@@ -39,6 +39,7 @@ public sealed class VoiceStoneVisual : IDisposable
         expires = Time.unscaledTimeAsDouble + seconds;
         try
         {
+            stoneMaterial = new VoiceStoneMaterial(template);
             BuildSegments(path, origin);
             BuildLetters(template, word, characterWidth, path, origin, centers);
             foreach (var collider in colliders) collider.enabled = true;
@@ -81,11 +82,12 @@ public sealed class VoiceStoneVisual : IDisposable
             var center = centers[index++];
             float x = center.X - origin.X, y = center.Y - origin.Y;
             float z = y / 1000f;
-            Letter(template, letter, glyphWidth, glyphHeight, new Vector3(x + .045f, y - .045f, z + .02f), new Color(.22f, .25f, .29f));
-            Letter(template, letter, glyphWidth, glyphHeight, new Vector3(x, y, z - .01f), new Color(.69f, .73f, .77f));
+            for (int depth = 3; depth >= 1; depth--)
+                Letter(template, letter, glyphWidth, glyphHeight, new Vector3(x + depth * .018f, y - depth * .018f, z + depth * .008f), new Color(.65f, .68f, .7f), true);
+            Letter(template, letter, glyphWidth, glyphHeight, new Vector3(x, y, z - .01f), Color.white, false);
         }
     }
-    private void Letter(TextMeshPro template, string value, float width, float height, Vector3 position, Color color)
+    private void Letter(TextMeshPro template, string value, float width, float height, Vector3 position, Color color, bool side)
     {
         var text = UnityEngine.Object.Instantiate(template, root.transform);
         for (int i = text.transform.childCount - 1; i >= 0; i--)
@@ -94,12 +96,12 @@ public sealed class VoiceStoneVisual : IDisposable
         text.transform.localPosition = position;
         text.transform.localRotation = Quaternion.identity;
         text.transform.localScale = Vector3.one;
-        var material = new Material(template.fontSharedMaterial);
-        materials.Add(material);
-        text.fontSharedMaterial = material;
+        text.fontSharedMaterial = side ? stoneMaterial!.Side : stoneMaterial!.Face;
         text.text = value;
         text.richText = false;
         text.color = color;
+        text.enableVertexGradient = true;
+        text.colorGradient = new VertexGradient(new Color(1, 1, 1), new Color(.86f, .87f, .89f), new Color(.62f, .64f, .67f), new Color(.48f, .5f, .53f));
         text.fontStyle = FontStyles.Bold;
         text.alignment = TextAlignmentOptions.Center;
         text.rectTransform.pivot = new Vector2(.5f, .5f);
@@ -108,8 +110,6 @@ public sealed class VoiceStoneVisual : IDisposable
         text.enableAutoSizing = false;
         text.enableWordWrapping = false;
         text.overflowMode = TextOverflowModes.Overflow;
-        text.outlineColor = new Color32(24, 29, 35, 255);
-        text.outlineWidth = .18f;
         text.enabled = true;
         text.gameObject.SetActive(true);
         text.ForceMeshUpdate();
@@ -159,7 +159,6 @@ public sealed class VoiceStoneVisual : IDisposable
         disposed = true;
         foreach (var collider in colliders) collider.enabled = false;
         UnityEngine.Object.Destroy(root);
-        foreach (var material in materials) UnityEngine.Object.Destroy(material);
-        materials.Clear();
+        stoneMaterial?.Dispose(); stoneMaterial = null;
     }
 }

@@ -11,6 +11,7 @@ internal sealed class VoiceStonePlacementPreview : IDisposable
 {
     private readonly GameObject root;
     private readonly List<Material> materials = new();
+    private VoiceStoneMaterial? stoneMaterial;
     private readonly List<Glyph> glyphs = new();
     private readonly float characterWidth;
     private LineRenderer? line;
@@ -44,6 +45,7 @@ internal sealed class VoiceStonePlacementPreview : IDisposable
     {
         var template = PlayerControl.LocalPlayer?.cosmetics?.nameText;
         if (template == null || template.font == null) throw new InvalidOperationException("Stone preview text unavailable.");
+        stoneMaterial = new VoiceStoneMaterial(template);
         var elements = StringInfo.GetTextElementEnumerator(word);
         while (elements.MoveNext()) AddLetter(template, elements.GetTextElement());
     }
@@ -55,12 +57,12 @@ internal sealed class VoiceStonePlacementPreview : IDisposable
         text.name = "StonePreviewLetter";
         text.transform.localRotation = Quaternion.identity;
         text.transform.localScale = Vector3.one;
-        var material = new Material(template.fontSharedMaterial);
-        materials.Add(material);
-        text.fontSharedMaterial = material;
+        text.fontSharedMaterial = stoneMaterial!.Face;
         text.text = value;
         text.richText = false;
-        text.color = new Color(.72f, .76f, .8f, .8f);
+        text.color = new Color(1f, 1f, 1f, .8f);
+        text.enableVertexGradient = true;
+        text.colorGradient = new VertexGradient(Color.white, new Color(.86f, .87f, .89f), new Color(.62f, .64f, .67f), new Color(.48f, .5f, .53f));
         text.fontStyle = FontStyles.Bold;
         text.alignment = TextAlignmentOptions.Center;
         text.rectTransform.pivot = new Vector2(.5f, .5f);
@@ -69,8 +71,6 @@ internal sealed class VoiceStonePlacementPreview : IDisposable
         text.enableAutoSizing = false;
         text.enableWordWrapping = false;
         text.overflowMode = TextOverflowModes.Overflow;
-        text.outlineColor = new Color32(24, 29, 35, 255);
-        text.outlineWidth = .18f;
         text.gameObject.SetActive(true);
         text.ForceMeshUpdate();
         glyphs.Add(new Glyph(text, Math.Max(.01f, text.textBounds.size.x), Math.Max(.01f, text.textBounds.size.y)));
@@ -100,5 +100,6 @@ internal sealed class VoiceStonePlacementPreview : IDisposable
         UnityEngine.Object.Destroy(root);
         foreach (var material in materials) UnityEngine.Object.Destroy(material);
         materials.Clear(); glyphs.Clear();
+        stoneMaterial?.Dispose(); stoneMaterial = null;
     }
 }

@@ -7,7 +7,7 @@ namespace TanukiBCL.Roles;
 
 // Every peer applies this locally after the transformation RPC. Saved wardrobe
 // items and NoS's registered outfit definitions remain unchanged.
-public sealed class HeroCostume : IDisposable
+public sealed class HeroCostume : IHeroTransformationCostume
 {
     private static readonly Dictionary<int, List<HeroCostume>> owners = new();
     private static readonly Dictionary<int, int> layerOwners = new();
@@ -29,10 +29,12 @@ public sealed class HeroCostume : IDisposable
     private readonly HashSet<int> walkFrames = new();
 
     public HeroCostume(PlayerControl vanilla, HeroKind kind) : this(vanilla, kind == HeroKind.Super ? "SuperHero" : "EvilHero") { }
-    public HeroCostume(PlayerControl vanilla, string name, bool pixelated = false)
+    public HeroCostume(PlayerControl vanilla, string name, bool pixelated = false) : this(vanilla, name, pixelated, null) { }
+    public HeroCostume(PlayerControl vanilla, HeroKind kind, string cosmicHatProductId) : this(vanilla, "External", false, cosmicHatProductId) { }
+    private HeroCostume(PlayerControl vanilla, string name, bool pixelated, string? cosmicHatProductId)
     {
         this.vanilla = vanilla;
-        string id = CosmicHat.IdToProductId("TanukiBCL_" + name);
+        string id = cosmicHatProductId ?? CosmicHat.IdToProductId("TanukiBCL_" + name);
         if (!MoreCosmic.AllHats.TryGetValue(id, out var registered) || registered.Main?.GetSprite(0) == null)
             throw new InvalidOperationException("Hero MoreCosmic costume is not loaded: " + id);
         hat = registered;
@@ -55,7 +57,7 @@ public sealed class HeroCostume : IDisposable
                 nativeBody = new BitCharacterNativeVisual(vanilla, bitDepth);
                 bitZipline = new BitCharacterZiplineVisual(bitDepth);
             }
-            else ziplinePose = new HeroZiplineVisual(name == "SuperHero" ? HeroKind.Super : HeroKind.Evil);
+            else if (cosmicHatProductId == null) ziplinePose = new HeroZiplineVisual(name == "SuperHero" ? HeroKind.Super : HeroKind.Evil);
             if (IsActive) { Apply(); Update(); }
         }
         catch { Dispose(); throw; }

@@ -1,0 +1,26 @@
+public sealed class PlayerControl { }
+namespace TanukiBCL.Roles
+{
+    public sealed class HeroCostume : IHeroTransformationCostume
+    {
+        public static HeroKind LastKind; public static string? Product; public bool Disposed;
+        public HeroCostume(PlayerControl player, HeroKind kind) { LastKind=kind; Product=null; }
+        public HeroCostume(PlayerControl player, HeroKind kind, string product) { LastKind=kind; Product=product; }
+        public void Update() { } public void LateUpdate() { } public void Dispose() { Disposed=true; }
+    }
+}
+namespace Nebula.Modules.Cosmetics
+{
+    public sealed class Hat { public Picture? Main = new(); }
+    public sealed class Picture { public object GetSprite(int index) => this; }
+    public static class MoreCosmic { public static readonly Dictionary<string,Hat> AllHats=new(); }
+}
+namespace Virial
+{
+    public static class NebulaAPI
+    {
+        public static class Language { public static string Translate(string key)=>key; }
+        public static class Logging { public static Logger NebulaLogger(string name)=>new(); }
+        public sealed class Logger { public void Error(string message) { } }
+    }
+}
