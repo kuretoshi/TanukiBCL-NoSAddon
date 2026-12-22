@@ -22,9 +22,21 @@ namespace TanukiBCL.Roles
 namespace Nebula.Modules.Cosmetics
 {
     public static class CosmicHat { public static string IdToProductId(string id)=>"hat_"+id; }
-    public sealed class Hat { public Picture? Main = new(); }
-    public sealed class Picture { public object GetSprite(int index) => this; }
-    public static class MoreCosmic { public static readonly Dictionary<string,Hat> AllHats=new(); }
+    public static class CosmicVisor { public static string IdToProductId(string id)=>"visor_"+id; }
+    public sealed class Hat { public CosmicImage? Main = new(),Move,Climb,ClimbDown,EnterVent; }
+    public sealed class Visor { public CosmicImage? Main = new(),Move,Climb,ClimbDown,EnterVent; }
+    public sealed class CosmicImage
+    {
+        public string Address="fixture.png";
+        UnityEngine.Sprite? cached;
+        public int GetLength()=>1;
+        public UnityEngine.Sprite GetSprite(int index)
+        {
+            if(cached==null) { var t=new UnityEngine.Texture2D(300,375,UnityEngine.TextureFormat.RGBA32,false);t.LoadFixture();t.hideFlags=UnityEngine.HideFlags.DontUnloadUnusedAsset;cached=UnityEngine.Sprite.Create(t,new(0,0,300,375),new(.53f,.575f),112.875f);cached.hideFlags=UnityEngine.HideFlags.DontUnloadUnusedAsset; }
+            return cached;
+        }
+    }
+    public static class MoreCosmic { public static readonly Dictionary<string,Hat> AllHats=new(); public static readonly Dictionary<string,Visor> AllVisors=new(); }
 }
 namespace Virial
 {
@@ -35,5 +47,3 @@ namespace Virial
         public sealed class Logger { public void Error(string message) { } }
     }
 }
-
-namespace UnityEngine { public class Sprite { } }

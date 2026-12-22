@@ -1,4 +1,7 @@
-namespace TanukiBCL.Roles { public enum HeroKind {Super,Evil} }
+namespace TanukiBCL.Roles {
+ public enum HeroKind {Super,Evil}
+ public interface IHeroTransformationCostume : System.IDisposable {void Update();void LateUpdate();}
+}
 namespace UnityEngine {
  public class Object {public bool destroyed;public static void Destroy(Object obj){obj.destroyed=true;}}
  public class Obj:Object {static int next;readonly int id=++next;public int GetInstanceID()=>id;}

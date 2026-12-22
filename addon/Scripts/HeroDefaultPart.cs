@@ -100,7 +100,7 @@ internal sealed class HeroDefaultPart : IHeroTransformationCostume
         var frame = HeroPartSprites.Get(kind,slot,Pose());
         renderer.enabled = false;
         if (frame == null) return;
-        if (!ReferenceEquals(sprite?.Frame,frame))
+        if (!ReferenceEquals(sprite?.Frame,frame) || sprite!.Sprite == null || sprite.Sprite.texture == null)
         {
             var next = HeroPartSprites.Borrow(frame,color);
             renderer.sprite = next.Sprite; sprite?.Dispose(); sprite = next;

@@ -1,0 +1,11 @@
+{
+  "source": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Among Us NoS\\Among Us_Data\\sharedassets2.assets",
+  "sprite": "ClimbDownHands",
+  "pathId": 1641,
+  "size": [
+    200,
+    114
+  ],
+  "operation": "Unmodified native ladder-hand sprite (two palms); use native silhouette/alpha, recolor material masks only",
+  "pngSha256": "a919756fea08232858b9b61967e478a6698a56d751ee6f464ecff1143ad38771"
+}

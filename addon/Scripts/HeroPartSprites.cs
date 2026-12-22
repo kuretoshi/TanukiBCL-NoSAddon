@@ -7,15 +7,44 @@ using UnityEngine;
 
 namespace TanukiBCL.Roles;
 
-// One original atlas per role. Colored frames are shared by players and released
-// through leases; only unused frames can be evicted from the bounded tint cache.
+// Read ordinary MoreCosmic item/pose definitions. Colored frames are shared by
+// players; only unused frames can be evicted from the bounded tint cache.
 internal static class HeroPartSprites
 {
     internal sealed class Frame
     {
         internal HeroKind Kind;
         internal HeroCostumeSlot Slot;
-        internal Sprite Sprite = null!;
+        internal Sprite? original;
+        private Texture2D? fallbackTexture;
+        internal Func<Sprite?>? NativeSprite;
+        internal int Left, Top, CanvasHeight;
+        internal Sprite Sprite
+        {
+            get
+            {
+                if (!Alive(original))
+                {
+                    if (original != null) UnityEngine.Object.Destroy(original);
+                    if (fallbackTexture != null) UnityEngine.Object.Destroy(fallbackTexture);
+                    fallbackTexture = null;
+                    var native = NativeSprite?.Invoke();
+                    if (Alive(native))
+                    {
+                        native!.texture.hideFlags |= HideFlags.DontUnloadUnusedAsset;
+                        original = CreateSprite(native.texture,new Rect(native.rect.x+Left,native.rect.y+CanvasHeight-Top-Height,Width,Height));
+                    }
+                    else
+                    {
+                        var texture = Texture(Width,Height,Pixels);
+                        try { original = CreateSprite(texture,new Rect(0,0,Width,Height)); fallbackTexture = texture; }
+                        catch { UnityEngine.Object.Destroy(texture); throw; }
+                    }
+                }
+                return original!;
+            }
+            set { original = value; original.hideFlags |= HideFlags.DontUnloadUnusedAsset; }
+        }
         internal Color32[] Pixels = null!;
         internal int Width, Height;
         internal float X, Y;
@@ -38,6 +67,11 @@ internal static class HeroPartSprites
         internal static Lease Colored(Frame frame, string color)
         {
             var key = (frame,color);
+            if (variants.TryGetValue(key,out var stale) && (!Alive(stale.Sprite) || stale.Texture == null))
+            {
+                variants.Remove(key); cachedPixels -= stale.Pixels;
+                UnityEngine.Object.Destroy(stale.Sprite); UnityEngine.Object.Destroy(stale.Texture);
+            }
             if (!variants.TryGetValue(key,out var value))
             {
                 var rgb = HeroCostumeColor.Rgb(color);
@@ -48,12 +82,11 @@ internal static class HeroPartSprites
                     var c = p.a == 0 ? (p.r,p.g,p.b) : HeroCostumeColor.Tint(frame.Kind,p.r,p.g,p.b,rgb);
                     pixels[i] = new Color32(c.Item1,c.Item2,c.Item3,p.a);
                 }
-                var texture = new Texture2D(frame.Width, frame.Height, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+                var texture = Texture(frame.Width,frame.Height,pixels);
                 Sprite? sprite = null;
                 try
                 {
-                    texture.SetPixels32(pixels); texture.Apply(false,true);
-                    sprite = UnityEngine.Sprite.Create(texture, new Rect(0,0,frame.Width,frame.Height), new Vector2(.5f,.5f), 112.875f);
+                    sprite = CreateSprite(texture,new Rect(0,0,frame.Width,frame.Height));
                     value = new Variant { Texture = texture, Sprite = sprite, Pixels = pixels.Length };
                     variants.Add(key,value); cachedPixels += pixels.Length;
                 }
@@ -67,6 +100,23 @@ internal static class HeroPartSprites
     private static readonly Dictionary<(Frame,string), Variant> variants = new();
     private static long tick;
     private static int cachedPixels;
+    // NoS calls UnloadUnusedAssets when changing wardrobe tabs. Managed addon
+    // dictionaries alone do not keep their native Unity sprites alive.
+    private static bool Alive(Sprite? sprite) => sprite != null && sprite.texture != null;
+    private static Texture2D Texture(int width, int height, Color32[] pixels)
+    {
+        var texture = new Texture2D(width,height,TextureFormat.RGBA32,false) {
+            filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontUnloadUnusedAsset
+        };
+        try { texture.SetPixels32(pixels); texture.Apply(false,true); return texture; }
+        catch { UnityEngine.Object.Destroy(texture); throw; }
+    }
+    private static Sprite CreateSprite(Texture2D texture, Rect rect)
+    {
+        var sprite = UnityEngine.Sprite.Create(texture,rect,new Vector2(.5f,.5f),112.875f);
+        sprite.hideFlags = HideFlags.DontUnloadUnusedAsset;
+        return sprite;
+    }
     private static void Trim()
     {
         while (variants.Count > 192 || cachedPixels > 3_000_000)
@@ -77,41 +127,42 @@ internal static class HeroPartSprites
             UnityEngine.Object.Destroy(unused.Value.Sprite); UnityEngine.Object.Destroy(unused.Value.Texture);
         }
     }
-    private static Stream Resource(string name) => Virial.NebulaAPI.GetAddon("tanuki.bcl.roles")?.GetResource("Heroes/Parts/" + name)?.AsStream()
-        ?? throw new InvalidOperationException("Hero part asset missing: " + name);
     private static Dictionary<string, Frame> Load(HeroKind kind)
     {
         if (originals.TryGetValue(kind,out var loaded)) return loaded;
-        string name = kind == HeroKind.Super ? "Super" : "Evil";
-        using var stream = Resource(name + ".png"); using var bytes = new MemoryStream(); stream.CopyTo(bytes);
-        var texture = new Texture2D(2,2,TextureFormat.RGBA32,false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
         var frames = new Dictionary<string,Frame>();
         try
         {
-            GraphicsHelper.LoadImage(texture,bytes.ToArray(),false);
-            if (texture.width != 1024 || texture.height > 4096) throw new InvalidOperationException("Invalid hero part atlas.");
-            var pixels = texture.GetPixels32();
-            using var reader = new StreamReader(Resource(name + ".txt"));
-            string? line;
-            while ((line = reader.ReadLine()) != null)
+            foreach (var source in HeroNativePartSource.For(kind))
             {
-                var f = line.Split('|');
-                if (f.Length != 8) throw new InvalidOperationException("Invalid hero part frame.");
-                var slot = (HeroCostumeSlot)Enum.Parse(typeof(HeroCostumeSlot),f[1]);
-                int x=int.Parse(f[2]), y=int.Parse(f[3]), w=int.Parse(f[4]), h=int.Parse(f[5]), left=int.Parse(f[6]), top=int.Parse(f[7]);
-                if (w == 0 || h == 0) continue; // Rear ladder poses have no visor.
-                if (w > 300 || h > 375 || x < 0 || y < 0 || x+w > texture.width || y+h > texture.height) throw new InvalidOperationException("Hero part bounds invalid.");
-                var frame = new Frame { Kind = kind, Slot = slot, Width = w, Height = h, Pixels = new Color32[w*h],
-                    X = (left + w*.5f - 159f)/112.875f, Y = (159.375f - top - h*.5f)/112.875f };
-                int bottom = texture.height-y-h;
-                for (int row = 0; row < h; row++) for (int col = 0; col < w; col++) frame.Pixels[row*w+col] = pixels[(bottom+row)*texture.width+x+col];
-                frame.Sprite = Sprite.Create(texture,new Rect(x,bottom,w,h),new Vector2(.5f,.5f),112.875f);
-                frames.Add(f[0]+"|"+slot,frame);
+                using var stream = HeroNativePartSource.Open(source); using var bytes = new MemoryStream(); stream.CopyTo(bytes);
+                var texture = new Texture2D(2,2,TextureFormat.RGBA32,false);
+                try
+                {
+                    GraphicsHelper.LoadImage(texture,bytes.ToArray(),false);
+                    int count = source.Image.GetLength();
+                    if (count < 1) throw new InvalidOperationException("Invalid NoS hero frame count.");
+                    int width = texture.width/count, height = texture.height;
+                    if (width < 1 || texture.width%count != 0 || width > 4096 || height > 4096) throw new InvalidOperationException("Invalid NoS hero image strip.");
+                    var pixels = texture.GetPixels32().ToArray();
+                    for (int i = 0; i < count; i++)
+                    {
+                        int left=width,right=-1,bottom=height,top=-1;
+                        for (int y=0;y<height;y++) for (int x=0;x<width;x++)
+                            if (pixels[y*texture.width+i*width+x].a > 0) { left=Math.Min(left,x);right=Math.Max(right,x);bottom=Math.Min(bottom,y);top=Math.Max(top,y); }
+                        if (right < 0) continue; // Rear ladder visor is transparent.
+                        int w=right-left+1,h=top-bottom+1, index=i;
+                        var frame = new Frame { Kind=kind,Slot=source.Slot,Width=w,Height=h,Pixels=new Color32[w*h],Left=left,Top=height-top-1,CanvasHeight=height,
+                            X=(left+w*.5f-width*.53f)/112.875f,Y=(bottom+h*.5f-height*.575f)/112.875f,NativeSprite=()=>source.Image.GetSprite(index) };
+                        for (int y=0;y<h;y++) for (int x=0;x<w;x++) frame.Pixels[y*w+x]=pixels[(bottom+y)*texture.width+i*width+left+x];
+                        frames.Add(source.Pose+":"+i+"|"+source.Slot,frame);
+                    }
+                }
+                finally { UnityEngine.Object.Destroy(texture); }
             }
-            texture.Apply(false,true);
             originals.Add(kind,frames); return frames;
         }
-        catch { foreach (var frame in frames.Values) UnityEngine.Object.Destroy(frame.Sprite); UnityEngine.Object.Destroy(texture); throw; }
+        catch { foreach (var frame in frames.Values) if (frame.original != null) UnityEngine.Object.Destroy(frame.original); throw; }
     }
     internal static Frame? Get(HeroKind kind, HeroCostumeSlot slot, string pose) => Load(kind).TryGetValue(pose+"|"+slot,out var frame) ? frame : null;
     internal static Sprite? Thumbnail(HeroCostumeOption option) => Get(option.Kind,option.Slot,"Main:0")?.Sprite;

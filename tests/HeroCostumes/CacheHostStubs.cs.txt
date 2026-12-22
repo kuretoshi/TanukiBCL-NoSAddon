@@ -1,0 +1,52 @@
+namespace UnityEngine
+{
+    [Flags] public enum HideFlags { None=0,DontUnloadUnusedAsset=32 }
+    public class Object
+    {
+        public static readonly List<Object> Instances=new();
+        public HideFlags hideFlags;public bool Destroyed;
+        public Object(){Instances.Add(this);}
+        public static void Destroy(Object? obj){if(!ReferenceEquals(obj,null))obj.Destroyed=true;}
+        public static void UnloadUnusedAssets(){foreach(var obj in Instances)if((obj.hideFlags&HideFlags.DontUnloadUnusedAsset)==0)obj.Destroyed=true;}
+        public static bool operator ==(Object? a,Object? b)=>ReferenceEquals(a,b)||((ReferenceEquals(a,null)||a.Destroyed)&&(ReferenceEquals(b,null)||b.Destroyed));
+        public static bool operator !=(Object? a,Object? b)=>!(a==b);
+        public override bool Equals(object? obj)=>ReferenceEquals(this,obj);
+        public override int GetHashCode()=>System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
+    }
+    public enum FilterMode { Bilinear }
+    public enum TextureWrapMode { Clamp }
+    public enum TextureFormat { RGBA32 }
+    public struct Color32 {public byte r,g,b,a;public Color32(byte r,byte g,byte b,byte a){this.r=r;this.g=g;this.b=b;this.a=a;} }
+    public struct Rect {public float x,y,width,height;public Rect(float x,float y,float width,float height){this.x=x;this.y=y;this.width=width;this.height=height;} }
+    public struct Vector2 {public float x,y;public Vector2(float x,float y){this.x=x;this.y=y;} }
+    public sealed class Texture2D : Object
+    {
+        public int width,height;public FilterMode filterMode;public TextureWrapMode wrapMode;
+        Color32[] pixels;
+        public Texture2D(int w,int h,TextureFormat format,bool mipmaps){width=w;height=h;pixels=new Color32[w*h];}
+        public void SetPixels32(Color32[] p){if(Destroyed)throw new InvalidOperationException("Destroyed texture");pixels=p.ToArray();}
+        public Color32[] GetPixels32(){if(Destroyed)throw new InvalidOperationException("Destroyed texture");return pixels.ToArray();}
+        public void Apply(bool mipmaps,bool unreadable){ }
+        public void LoadFixture(){width=300;height=375;pixels=new Color32[width*height];for(int y=20;y<22;y++)for(int x=10;x<12;x++)pixels[y*width+x]=new(10,20,230,255);}
+    }
+    public sealed class Sprite : Object
+    {
+        readonly Texture2D image;public Rect rect;
+        public Texture2D texture { get { if(Destroyed)throw new InvalidOperationException("Sprite.get_texture on destroyed native object");return image; } }
+        public Sprite():this(new Texture2D(2,2,TextureFormat.RGBA32,false),new(0,0,2,2)) { }
+        private Sprite(Texture2D t,Rect r){image=t;rect=r;}
+        public static Sprite Create(Texture2D t,Rect r,Vector2 pivot,float ppu)=>new(t,r);
+    }
+}
+namespace Nebula.Utilities
+{
+    public static class GraphicsHelper { public static bool LoadImage(UnityEngine.Texture2D texture,byte[] bytes,bool unreadable){texture.LoadFixture();return true;} }
+}
+namespace Nebula.Modules
+{
+    public sealed class NebulaAddon
+    {
+        public static NebulaAddon GetAddon(string id)=>new();
+        public System.IO.Stream OpenStream(string path)=>new System.IO.MemoryStream(new byte[]{1});
+    }
+}

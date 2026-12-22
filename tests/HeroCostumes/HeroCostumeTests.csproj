@@ -3,4 +3,5 @@
   <ItemGroup><Compile Include="Program.cs.txt" /><Compile Include="HostStubs.cs.txt" /><Compile Include="../../addon/Scripts/HeroCostumeCatalog.cs" Link="HeroCostumeCatalog.cs" /><Compile Include="../../addon/Scripts/HeroTransformState.cs" Link="HeroTransformState.cs" /><Compile Include="../../addon/Scripts/HeroWardrobeTabLayout.cs" Link="HeroWardrobeTabLayout.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../../addon/Scripts/HeroCostumeColor.cs" /><Compile Include="../../addon/Scripts/HeroAppearanceColor.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../../addon/Scripts/HeroColorPickerGeometry.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="CacheHostStubs.cs.txt" /><Compile Include="../../addon/Scripts/HeroPartSprites.cs" /><Compile Include="../../addon/Scripts/HeroNativePartSource.cs" /></ItemGroup>
 </Project>

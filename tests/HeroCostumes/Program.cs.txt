@@ -140,6 +140,44 @@ foreach(float height in new[]{3f,4.910969f,6f})
 }
 Console.WriteLine("PASS native color picker: NoS orientation and quantization, cursor bounds, brightness endpoints, invalid pointers and responsive layout.");
 
+// Exercise the production cache against Unity-style destroyed native objects:
+// the CLR reference remains, but == null changes and .texture throws.
+foreach(var kind in new[]{HeroKind.Super,HeroKind.Evil}) foreach(var slot in new[]{HeroCostumeSlot.Skin,HeroCostumeSlot.Hat,HeroCostumeSlot.Visor})
+{
+    string name="TanukiBCL_"+kind+"Hero"+slot;
+    if(slot==HeroCostumeSlot.Visor)
+    { MoreCosmic.AllVisors[CosmicVisor.IdToProductId(name)]=new();MoreCosmic.AllVisors[CosmicVisor.IdToProductId(name+"Zipline")]=new(); }
+    else
+    { MoreCosmic.AllHats[CosmicHat.IdToProductId(name)]=new();MoreCosmic.AllHats[CosmicHat.IdToProductId(name+"Zipline")]=new(); }
+}
+var cacheFrame=HeroPartSprites.Get(HeroKind.Super,HeroCostumeSlot.Skin,"Main:0")!;
+Check(cacheFrame.Width==2 && cacheFrame.Height==2,"NoS definition-backed loader crops transparent padding without changing source pixels");
+var originalSprite=cacheFrame.Sprite;
+using(var firstColor=HeroPartSprites.Borrow(cacheFrame,"#44CC88")) { }
+int beforeUnload=UnityEngine.Object.Instances.Count;
+UnityEngine.Object.UnloadUnusedAssets();
+Check(originalSprite!=null && originalSprite.texture!=null && ReferenceEquals(cacheFrame.Sprite,originalSprite),"Switching tabs cannot unload cached original sprite/texture");
+using(var afterReturn=HeroPartSprites.Borrow(cacheFrame,"#44CC88")) Check(afterReturn.Sprite!=null && afterReturn.Sprite.texture!=null,"Returning to screen reuses a live colored sprite");
+Check(UnityEngine.Object.Instances.Count==beforeUnload,"Normal leave/return does not allocate another copy");
+UnityEngine.Object.Destroy(originalSprite);
+var repairedOriginal=cacheFrame.Sprite;
+Check(repairedOriginal!=null && repairedOriginal.texture!=null && !ReferenceEquals(originalSprite,repairedOriginal),"Forced native sprite loss is repaired before .texture can be accessed");
+UnityEngine.Object.Destroy(repairedOriginal!.texture);
+cacheFrame.NativeSprite=()=>null;
+var fallbackSprite=cacheFrame.Sprite;
+Check(fallbackSprite!=null && fallbackSprite.texture!=null && cacheFrame.Pixels[0].b==230,"Missing native source texture is rebuilt from retained original RGBA");
+UnityEngine.Sprite lostColor;
+using(var lease=HeroPartSprites.Borrow(cacheFrame,"#112233")) lostColor=lease.Sprite;
+UnityEngine.Object.Destroy(lostColor);
+using(var repairedColor=HeroPartSprites.Borrow(cacheFrame,"#112233")) Check(repairedColor.Sprite!=null && repairedColor.Sprite.texture!=null && !ReferenceEquals(lostColor,repairedColor.Sprite),"A stale color-cache entry is rebuilt instead of returned");
+using(var held=HeroPartSprites.Borrow(cacheFrame,"#778899"))
+{
+    for(int i=0;i<230;i++) using(var unused=HeroPartSprites.Borrow(cacheFrame,"#"+(i+1).ToString("X6"))) { }
+    Check(held.Sprite!=null && held.Sprite.texture!=null,"Cache pressure never evicts a sprite held by an active appearance");
+    Check(UnityEngine.Object.Instances.OfType<UnityEngine.Texture2D>().Count(t=>t!=null && t.width==2 && t.height==2)<=194,"Pinned tint resources still obey the bounded cache limit");
+}
+Console.WriteLine("PASS native costume/cache lifecycle: standard definition-backed images, unload/return reuse, lost sprite/texture recovery, stale tint recovery, active leases and bounded memory.");
+
 sealed class RecordingCostume : IHeroTransformationCostume
 {
     readonly List<string> events;readonly string name;readonly bool throwDispose;
