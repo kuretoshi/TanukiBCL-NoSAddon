@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Nebula.Behavior;
 using Nebula.Modules;
 using Nebula.Modules.Cosmetics;
 using UnityEngine;
@@ -23,6 +24,7 @@ internal static class HeroCostumeWardrobePage
         internal HeroCostumeSelection Draft = null!;
         internal HeroCostumeSlot Slot = HeroCostumeSlot.Skin;
         internal bool ColorMode;
+        internal bool ManagedLoopLogged;
         internal int Index;
         internal float Width, Height;
         internal PoolablePlayer? Preview;
@@ -71,6 +73,13 @@ internal static class HeroCostumeWardrobePage
         page.Root.transform.position = new Vector3(camera.transform.position.x, (top + bottom) * .5f, menu.PreviewArea.transform.position.z - .1f);
         var parentScale = menu.transform.lossyScale;
         page.Root.transform.localScale = new Vector3(1 / parentScale.x, 1 / parentScale.y, 1 / parentScale.z);
+        // Own the update loop too: the native menu can disable its component
+        // while a NoS tab is open, although our page remains active.
+        page.Root.AddComponent<ScriptBehaviour>().UpdateHandler += () => {
+            if (page.Menu == null) return;
+            if (!page.ManagedLoopLogged) { page.ManagedLoopLogged = true; NebulaAPI.Logging.NebulaLogger("TanukiHeroWardrobe").Message("Hero page managed update active."); }
+            Tick(page.Menu);
+        };
         Draw(page);
         NebulaAPI.Logging.NebulaLogger("TanukiHeroWardrobe").Message("Opened dedicated hero parts page (Hat/Skin/Visor); width=" + page.Width + "; height=" + page.Height);
     }
@@ -158,23 +167,47 @@ internal static class HeroCostumeWardrobePage
         if (!page.ColorMode) Widget(page, NebulaAPI.GUI.RawText(GUIAlignment.Center, new TextAttribute(Text(leftWidth, .3f)) { FontSize = new(1.5f, 1.3f, 1.5f) }, T("dedicatedHint")),
             leftX, -h * .5f + .15f, leftWidth, .3f);
         var selected = HeroCostumeCatalog.Resolve(page.Kind, HeroCostumeSlot.Skin, page.Draft.Skin);
-        var preview = UnityEngine.Object.Instantiate(page.Menu.PreviewArea, page.Content.transform);
-        page.Preview = preview;
-        preview.gameObject.name = "HeroCostumePreview";
-        foreach (var anchor in preview.GetComponentsInChildren<AspectPosition>(true)) anchor.enabled = false;
-        preview.transform.localPosition = new Vector3(rightX, .3f, -.3f);
-        // Keep the native preview scale; it already matches this wardrobe's player art.
-        preview.transform.localScale = page.Menu.PreviewArea.transform.lossyScale;
-        preview.gameObject.SetActive(true);
-        // The clone already has the native wardrobe color. Do not start another
-        // asynchronous load of the player's ordinary skin, hat and pet here.
-        preview.SetHatAndVisorMaskType(PlayerMaterial.MaskType.None);
-        int color = preview.ColorId;
-        preview.SetSkin(CosmeticsLayer.EMPTY_SKIN_ID, color); preview.SetVisor(CosmeticsLayer.EMPTY_VISOR_ID, color);
-        if (selected.PreviewHatProductId is string product && MoreCosmic.AllHats.TryGetValue(product, out var hat)) preview.SetHat(hat.MyHat, color);
-        else preview.SetHat(CosmeticsLayer.EMPTY_HAT_ID, color);
-        if (preview.cosmetics.currentPet != null) preview.cosmetics.currentPet.gameObject.SetActive(false);
-        if (preview.cosmetics.nameTextContainer != null) preview.cosmetics.nameTextContainer.SetActive(false);
+        Transform partAnchor, accessoryAnchor;
+        SpriteRenderer previewBasis;
+        int color = page.Menu.PreviewArea.ColorId;
+        if (selected.Id == HeroCostumeCatalog.DefaultId(page.Kind))
+        {
+            // No PoolablePlayer/NoS component owns these renderers. Cloning the
+            // native preview let its deferred cosmetic Start reset the new part
+            // sorting and reuse ordinary costume/material state.
+            var source = page.Menu.PreviewArea;
+            var independent = new GameObject("HeroStaticPreview"); independent.layer = page.Root.layer;
+            independent.transform.SetParent(page.Content.transform,false);
+            independent.transform.localPosition = new Vector3(rightX,.3f,-.3f);
+            independent.transform.localScale = source.transform.lossyScale;
+            var sourceParent = source.cosmetics.hat.transform.parent;
+            var coordinates = new GameObject("HeroBodyCoordinates"); coordinates.layer = page.Root.layer;
+            coordinates.transform.SetParent(independent.transform,false);
+            coordinates.transform.localPosition = source.transform.InverseTransformPoint(sourceParent.position);
+            coordinates.transform.localRotation = Quaternion.Inverse(source.transform.rotation)*sourceParent.rotation;
+            var parentScale = sourceParent.lossyScale; var sourceScale = source.transform.lossyScale;
+            coordinates.transform.localScale = new Vector3(parentScale.x/sourceScale.x,parentScale.y/sourceScale.y,parentScale.z/sourceScale.z);
+            var idleHat = new GameObject("HeroIdleHatAnchor"); idleHat.layer = page.Root.layer;
+            idleHat.transform.SetParent(coordinates.transform,false); idleHat.transform.localPosition = new Vector3(0,.575f,-.02f);
+            partAnchor = accessoryAnchor = idleHat.transform;
+            previewBasis = source.cosmetics.hat.FrontLayer;
+        }
+        else
+        {
+            var preview = UnityEngine.Object.Instantiate(page.Menu.PreviewArea, page.Content.transform);
+            page.Preview = preview; preview.gameObject.name = "HeroCostumePreview";
+            foreach (var anchor in preview.GetComponentsInChildren<AspectPosition>(true)) anchor.enabled = false;
+            preview.transform.localPosition = new Vector3(rightX,.3f,-.3f);
+            preview.transform.localScale = page.Menu.PreviewArea.transform.lossyScale;
+            preview.gameObject.SetActive(true); preview.SetHatAndVisorMaskType(PlayerMaterial.MaskType.None);
+            preview.SetSkin(CosmeticsLayer.EMPTY_SKIN_ID,color); preview.SetVisor(CosmeticsLayer.EMPTY_VISOR_ID,color);
+            if (selected.PreviewHatProductId is string product && MoreCosmic.AllHats.TryGetValue(product,out var hat)) preview.SetHat(hat.MyHat,color);
+            else preview.SetHat(CosmeticsLayer.EMPTY_HAT_ID,color);
+            if (preview.cosmetics.currentPet != null) preview.cosmetics.currentPet.gameObject.SetActive(false);
+            if (preview.cosmetics.nameTextContainer != null) preview.cosmetics.nameTextContainer.SetActive(false);
+            partAnchor = preview.cosmetics.hat.FrontLayer.transform; accessoryAnchor = preview.cosmetics.hat.transform;
+            previewBasis = preview.cosmetics.hat.FrontLayer;
+        }
         foreach (var slot in new[] { HeroCostumeSlot.Skin, HeroCostumeSlot.Hat, HeroCostumeSlot.Visor })
         {
             var accessory = HeroCostumeCatalog.Resolve(page.Kind, slot, page.Draft.Id(slot));
@@ -184,28 +217,28 @@ internal static class HeroCostumeWardrobePage
                 if (frame == null) continue;
                 var lease = HeroPartSprites.Borrow(frame,page.Draft.Color);
                 var defaultLayer = new GameObject("PreviewDefault"+slot); defaultLayer.layer = page.Root.layer;
-                defaultLayer.transform.SetParent(preview.cosmetics.hat.FrontLayer.transform,false);
+                defaultLayer.transform.SetParent(partAnchor,false);
                 int order = slot == HeroCostumeSlot.Skin ? 0 : slot == HeroCostumeSlot.Hat ? 1 : 2;
                 defaultLayer.transform.localPosition = new Vector3(frame.X,frame.Y,-.001f*(order+1));
                 var sr = defaultLayer.AddComponent<SpriteRenderer>(); sr.sprite = lease.Sprite;
                 page.PreviewSprites.Add((sr,frame,lease));
                 sr.sharedMaterial = HatManager.Instance.DefaultShader;
-                sr.sortingLayerID = preview.cosmetics.hat.FrontLayer.sortingLayerID;
-                sr.sortingOrder = preview.cosmetics.hat.FrontLayer.sortingOrder+order;
-                sr.sortingGroupOrder = preview.cosmetics.hat.FrontLayer.sortingGroupOrder;
+                sr.sortingLayerID = previewBasis.sortingLayerID;
+                sr.sortingOrder = previewBasis.sortingOrder+order;
+                sr.sortingGroupOrder = previewBasis.sortingGroupOrder;
                 continue;
             }
             if (accessory.SpritePart is not HeroSpritePart part || Artwork(accessory) is not Sprite sprite) continue;
             var layer = new GameObject("Preview" + slot); layer.layer = page.Root.layer;
-            layer.transform.SetParent(preview.cosmetics.hat.transform, false);
+            layer.transform.SetParent(accessoryAnchor, false);
             layer.transform.localPosition = new Vector3(part.X, part.Y, -.02f * (slot == HeroCostumeSlot.Hat ? 1 : 2));
             layer.transform.localScale = Vector3.one * part.Scale;
             var renderer = layer.AddComponent<SpriteRenderer>(); renderer.sprite = sprite;
-            renderer.sortingOrder = preview.cosmetics.hat.FrontLayer.sortingOrder + (slot == HeroCostumeSlot.Hat ? 1 : 2);
-            renderer.sortingLayerID = preview.cosmetics.hat.FrontLayer.sortingLayerID;
-            renderer.sortingGroupOrder = preview.cosmetics.hat.FrontLayer.sortingGroupOrder;
+            renderer.sortingOrder = previewBasis.sortingOrder + (slot == HeroCostumeSlot.Hat ? 1 : 2);
+            renderer.sortingLayerID = previewBasis.sortingLayerID;
+            renderer.sortingGroupOrder = previewBasis.sortingGroupOrder;
             renderer.maskInteraction = SpriteMaskInteraction.None;
-            if (part.Adaptive) { renderer.sharedMaterial = preview.cosmetics.hat.FrontLayer.sharedMaterial; PlayerMaterial.SetColors(color, renderer); HeroAdaptiveColor.Apply(renderer,page.Draft.Color); page.AdaptiveSprites.Add(renderer); }
+            if (part.Adaptive) { renderer.sharedMaterial = HatManager.Instance.PlayerMaterial; PlayerMaterial.SetColors(color, renderer); HeroAdaptiveColor.Apply(renderer,page.Draft.Color); page.AdaptiveSprites.Add(renderer); }
         }
         string Summary() => string.Join("\n", new[] { HeroCostumeSlot.Hat, HeroCostumeSlot.Skin, HeroCostumeSlot.Visor }.Select(slot =>
             HeroCostumeWardrobe.SlotName(slot) + ": " + HeroCostumeCatalog.Name(HeroCostumeCatalog.Resolve(page.Kind, slot, page.Draft.Id(slot))))) + "\n" + T("color") + ": " + (page.ShownColor.Length == 0 ? T("originalColor") : page.ShownColor);
@@ -225,6 +258,7 @@ internal static class HeroCostumeWardrobePage
                 ColorButton(NebulaAPI.Language.Translate("inventory.palette.catalogue"),() => page.Picker.OpenCatalogue()),
                 ColorButton(NebulaAPI.Language.Translate("inventory.palette.colorCode"),() => page.Picker.OpenCode(page.Kind))),leftX,-h*.5f+.3f,leftWidth,.42f);
         }
+        NebulaAPI.Logging.NebulaLogger("TanukiHeroWardrobe").Message("Preview: " + page.Kind + "; independent=" + (page.Preview == null) + "; parts=" + page.PreviewSprites.Count + "; color=" + (page.Draft.Color.Length == 0 ? "default" : page.Draft.Color) + "; picker=" + page.ColorMode);
         HeroCostumeWardrobe.BindButtons(page.Content);
         page.Menu.ControllerSelectable.Clear();
         foreach (var button in page.Navigation.Where(b => b != null && b.gameObject.activeInHierarchy)) page.Menu.ControllerSelectable.Add(button);
@@ -233,7 +267,11 @@ internal static class HeroCostumeWardrobePage
     }
     private static void PreviewColor(Page page, string value, bool commit)
     {
-        if (commit) page.Draft = page.Draft.WithColor(value);
+        if (commit)
+        {
+            page.Draft = page.Draft.WithColor(value);
+            NebulaAPI.Logging.NebulaLogger("TanukiHeroWardrobe").Message("Selected transformation color: " + page.Kind + " " + (value.Length == 0 ? "default" : value));
+        }
         if (page.ShownColor == value) return;
         page.ShownColor = value;
         for (int i = 0; i < page.PreviewSprites.Count; i++)
@@ -244,7 +282,7 @@ internal static class HeroCostumeWardrobePage
             page.PreviewSprites[i] = (binding.renderer,binding.frame,lease);
         }
         foreach (var renderer in page.AdaptiveSprites)
-        { renderer.SetPropertyBlock(null); PlayerMaterial.SetColors(page.Preview!.ColorId,renderer); HeroAdaptiveColor.Apply(renderer,value); }
+        { renderer.SetPropertyBlock(null); PlayerMaterial.SetColors(page.Menu.PreviewArea.ColorId,renderer); HeroAdaptiveColor.Apply(renderer,value); }
     }
     private static void ReleasePreview(Page page)
     {

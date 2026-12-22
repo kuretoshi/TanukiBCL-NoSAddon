@@ -139,6 +139,7 @@ public static class HeroCostumeWardrobe
         foreach (var slot in Slots) Entry(kind, slot).SetValueWithoutSave(HeroCostumeCatalog.Resolve(kind, slot, selection.Id(slot)).Id);
         ColorEntry(kind).SetValueWithoutSave(HeroCostumeColor.Normalize(selection.Color));
         Preferences.TrySave();
+        Log("Equipped transformation appearance: " + kind + " " + Selected(kind).Encode());
     }
     internal static void BindButtons(GameObject root)
     {

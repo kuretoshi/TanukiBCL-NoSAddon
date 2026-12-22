@@ -35,7 +35,7 @@ public sealed class HeroVisual : IDisposable
         vanilla = local != null && local.PlayerId == player.PlayerId ? local :
             PlayerControl.AllPlayerControls.ToArray().FirstOrDefault(p => p.PlayerId == player.PlayerId && p.Data != null);
         body = vanilla?.cosmetics?.currentBodySprite?.BodySprite;
-        NebulaAPI.Logging.NebulaLogger("TanukiHero").Message($"Preparing {kind} costume for player {player.PlayerId}: body={body != null}");
+        NebulaAPI.Logging.NebulaLogger("TanukiHero").Message($"Preparing {kind} costume for player {player.PlayerId}: body={body != null}; appearance={selection.Encode()}");
         if (body == null) throw new InvalidOperationException("Hero player body is unavailable.");
         costume = HeroCostumeCatalog.CreateAppearance(vanilla!, kind, selection);
         root = new GameObject("TanukiHeroTransformation");
