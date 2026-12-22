@@ -51,9 +51,13 @@ internal static class HeroCostumeWardrobePage
         pages[menu.GetInstanceID()] = page;
         page.Navigation = menu.ControllerSelectable.ToArray();
         // Snapshot active flags before hiding native tabs and their shared preview.
+        // NoS brings the inventory's bottom fade forward to z=-20. It would
+        // cover this page's footer buttons; restore it with the native controls.
+        var bottomGradient = menu.transform.Find("Bottom Gradient");
         var objects = menu.Tabs.ToArray().Select(t => t.Tab == null ? null : t.Tab.gameObject)
             .Concat(new[] { menu.PreviewArea.gameObject, menu.equipButton, menu.equippedText,
-                menu.itemName == null ? null : menu.itemName.gameObject, menu.nameplateMaskArea, menu.cubeArea, menu.cosmicubeMenu });
+                menu.itemName == null ? null : menu.itemName.gameObject, menu.nameplateMaskArea, menu.cubeArea, menu.cosmicubeMenu,
+                bottomGradient == null ? null : bottomGradient.gameObject });
         foreach (var obj in objects.Where(o => o != null).DistinctBy(o => o!.GetInstanceID()))
         { page.Hidden.Add((obj!, obj!.activeSelf)); obj.SetActive(false); }
         page.Frames = menu.Tabs.ToArray().Where(t => t.Button != null).Select(t => (t.Button, t.Button.enabled)).ToArray();
