@@ -13,7 +13,7 @@ using UnityEngine;
 
 namespace TanukiBCL.Roles;
 
-public sealed class NGWord : DefinedAllocatableModifierTemplate, DefinedAllocatableModifier, IAssignableDocument
+public sealed class NGWord : DefinedModifierTemplate, DefinedAllocatableModifier, RoleFilter, IAssignableDocument
 {
     private static readonly BoolConfiguration Enabled = NebulaAPI.Configurations.Configuration("options.role.tanukiNGWord.enabled", false);
     private static readonly BoolConfiguration Meetings = NebulaAPI.Configurations.Configuration("options.role.tanukiNGWord.meetings", true);
@@ -32,7 +32,7 @@ public sealed class NGWord : DefinedAllocatableModifierTemplate, DefinedAllocata
     public static bool UsesPlayerInput => Enabled && PlayerInput;
     public static readonly NGWord MyRole = new();
     private static object? assignedGame;
-    private NGWord() : base("tanukiNGWord", "TNG", new Virial.Color(245, 140, 70), new IConfiguration[] { Enabled, Meetings, HideOwnWord, PlayerInput, InputTime, AssignCount })
+    private NGWord() : base("tanukiNGWord", new Virial.Color(245, 140, 70), new IConfiguration[] { Enabled, Meetings, HideOwnWord, PlayerInput, InputTime, AssignCount })
     {
         ConfigurationHolder!.Illustration = VoiceRoleIcons.NGWord;
         ConfigurationHolder.AddTags(AddonRoleTag.Tag);
@@ -43,6 +43,17 @@ public sealed class NGWord : DefinedAllocatableModifierTemplate, DefinedAllocata
     Virial.Media.Image? DefinedAssignable.IconImage => ModifierIcons.NGWord;
     bool IAssignableDocument.HasTips => true;
     bool ISpawnable.IsSpawnable => Enabled;
+    string ICodeName.CodeName => "TNG";
+    RoleFilter HasRoleFilter.RoleFilter => this;
+    bool AssignableFilter<DefinedRole>.Test(DefinedRole role) => role.ModifierFilter?.Test(this) ?? false;
+    void AssignableFilter<DefinedRole>.ToggleAndShare(DefinedRole role) => role.ModifierFilter?.ToggleAndShare(this);
+    void AssignableFilter<DefinedRole>.SetAndShare(DefinedRole role, bool value) => role.ModifierFilter?.SetAndShare(this, value);
+    int HasAssignmentRoutine.AssignPriority => 10;
+    // Assignment is global below (or in NGWordSubmission), never by category.
+    // The generic category allocator's unused neutral=0 falsely excluded Jackal
+    // and Sidekick in the role dictionary. Do not register those options here.
+    void IAssignToCategorizedRole.GetAssignProperties(RoleCategory category, out int assign100, out int assignRandom, out int assignChance)
+    { assign100 = assignRandom = assignChance = 0; }
     void HasAssignmentRoutine.TryAssign(IRoleTable table)
     {
         if (!Enabled || PlayerInput) return;

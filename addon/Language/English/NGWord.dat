@@ -2,7 +2,7 @@
 "role.tanukiNGWord.short" : "NG"
 "role.tanukiNGWord.blurb" : "One word can cost your life."
 "role.tanukiNGWord.generalBlurb" : "One word can cost your life."
-"role.tanukiNGWord.doc" : "Saying a phrase containing your NG word kills you instantly.<br>Words from a list or player input are assigned to the configured number of players.<br>Your word normally appears at the top of the screen.<br>A setting can hide your own word and show others above their names.<br>After death, all words are visible. Results show each word and its setter."
+"role.tanukiNGWord.doc" : "Saying a phrase containing your NG word kills you instantly.<br>Words from a list or player input are assigned across all roles to the configured number of players.<br>Your word normally appears at the top of the screen.<br>A setting can hide your own word and show others above their names.<br>After death, all words are visible. Results show each word and its setter."
 "role.tanukiNGWord.tips" : "・The room can enable detection during meetings.<br>・Player input has separate fields for the displayed word and reading.<br>・Hosts can choose a list with Browse and export it with Save.<br>・Recognition readiness appears at the top of the screen.<br>・Test short words and names before playing."
 "options.role.tanukiNGWord.detail" : "Assign forbidden words to a configurable number of players; saying one causes instant death."
 "options.role.tanukiNGWord.enabled" : "Assign forbidden words"
