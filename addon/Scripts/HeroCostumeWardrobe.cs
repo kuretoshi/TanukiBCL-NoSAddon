@@ -87,6 +87,10 @@ public static class HeroCostumeWardrobe
         foreach (var text in icon.GetComponentsInChildren<TMPro.TextMeshPro>(true)) text.enabled = false;
         foreach (var rollover in icon.GetComponentsInChildren<ButtonRolloverHandler>(true)) rollover.enabled = false;
         var frame = renderers[frameIndex];
+        // The artwork's +1 belongs inside this tab cell, not above every modal.
+        var drawGroup = icon.GetComponent<UnityEngine.Rendering.SortingGroup>() ?? icon.AddComponent<UnityEngine.Rendering.SortingGroup>();
+        drawGroup.sortingLayerID = frame.sortingLayerID;
+        drawGroup.sortingOrder = frame.sortingOrder;
         var normal = frame.color;
         frame.enabled = false;
         var highlighted = new UnityEngine.Color(.3f, .8f, .85f, 1);

@@ -67,6 +67,11 @@ internal static class HeroCostumeWardrobePage
         page.Root = new GameObject("TanukiHeroCostumePage");
         page.Root.layer = LayerMask.NameToLayer("UI");
         page.Root.transform.SetParent(menu.transform, false);
+        // Keep cosmetic part orders local to this page. Otherwise their large
+        // player sorting orders can draw over the HUD's help/chat/options UI.
+        var drawGroup = page.Root.AddComponent<UnityEngine.Rendering.SortingGroup>();
+        drawGroup.sortingLayerID = frame.sortingLayerID;
+        drawGroup.sortingOrder = frame.sortingOrder;
         // Use the same camera and header bounds as the native wardrobe, so the page
         // stays below the tabs and within the visible screen at different aspect ratios.
         float half = camera.orthographicSize;
@@ -229,7 +234,6 @@ internal static class HeroCostumeWardrobePage
                 sr.sharedMaterial = HatManager.Instance.DefaultShader;
                 sr.sortingLayerID = previewBasis.sortingLayerID;
                 sr.sortingOrder = previewBasis.sortingOrder+order;
-                sr.sortingGroupOrder = previewBasis.sortingGroupOrder;
                 continue;
             }
             if (accessory.SpritePart is not HeroSpritePart part || Artwork(accessory) is not Sprite sprite) continue;
@@ -240,7 +244,6 @@ internal static class HeroCostumeWardrobePage
             var renderer = layer.AddComponent<SpriteRenderer>(); renderer.sprite = sprite;
             renderer.sortingOrder = previewBasis.sortingOrder + (slot == HeroCostumeSlot.Hat ? 1 : 2);
             renderer.sortingLayerID = previewBasis.sortingLayerID;
-            renderer.sortingGroupOrder = previewBasis.sortingGroupOrder;
             renderer.maskInteraction = SpriteMaskInteraction.None;
             if (part.Adaptive) { renderer.sharedMaterial = HatManager.Instance.PlayerMaterial; PlayerMaterial.SetColors(color, renderer); HeroAdaptiveColor.Apply(renderer,page.Draft.Color); page.AdaptiveSprites.Add(renderer); }
         }
