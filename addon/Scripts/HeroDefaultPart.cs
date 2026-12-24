@@ -10,7 +10,6 @@ namespace TanukiBCL.Roles;
 internal sealed class HeroDefaultPart : IHeroTransformationCostume
 {
     private static readonly Dictionary<int,List<HeroDefaultPart>> parts = new();
-    private static readonly Dictionary<HeroKind,Dictionary<int,string>> poses = new();
     private readonly PlayerControl player;
     private readonly HeroKind kind;
     private readonly HeroCostumeSlot slot;
@@ -53,20 +52,6 @@ internal sealed class HeroDefaultPart : IHeroTransformationCostume
         if (!parts.TryGetValue(player.GetInstanceID(),out var group)) return;
         foreach (var part in group) part.Refresh();
     }
-    private static Dictionary<int,string> PoseMap(HeroKind kind)
-    {
-        if (poses.TryGetValue(kind,out var map)) return map;
-        map = new();
-        string product = CosmicHat.IdToProductId("TanukiBCL_" + (kind == HeroKind.Super ? "SuperHero" : "EvilHero"));
-        if (!MoreCosmic.AllHats.TryGetValue(product,out var hat)) return map;
-        Add("Main",hat.Main); Add("Move",hat.Move); Add("Climb",hat.Climb); Add("ClimbDown",hat.ClimbDown); Add("EnterVent",hat.EnterVent);
-        void Add(string name, CosmicImage? image)
-        {
-            if (image == null) return;
-            for (int i = 0; i < image.GetLength(); i++) { var s = image.GetSprite(i); if (s != null) map[s.GetInstanceID()] = name + ":" + i; }
-        }
-        poses.Add(kind,map); return map;
-    }
     private string Pose()
     {
         if (parts.TryGetValue(player.GetInstanceID(),out var group))
@@ -74,10 +59,8 @@ internal sealed class HeroDefaultPart : IHeroTransformationCostume
             var basePart = group.FirstOrDefault(p => p.driver != null && p.driver.IsActive);
             if (basePart?.driver?.ZiplineFrame is int zip && zip >= 0) return "Zipline:" + zip;
         }
-        var source = player.cosmetics.hat.FrontLayer.sprite;
-        if (source != null && PoseMap(kind).TryGetValue(source.GetInstanceID(),out var found)) return found;
-        // A custom skin may not use the bundled full-body driver. Match the same
-        // native animation groups NoS uses for its cosmetic pose selection.
+        // Read the current native animation directly. Building a sprite-to-pose
+        // map here decoded every proxy pose on the first transformation.
         var animations = player.MyPhysics?.Animations;
         if (animations == null) return "Main:0";
         var current = animations.Animator.m_currAnim; var groupAnim = animations.group;

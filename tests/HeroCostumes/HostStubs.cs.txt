@@ -28,12 +28,13 @@ namespace Nebula.Modules.Cosmetics
     public sealed class CosmicImage
     {
         public string Address="fixture.png";
-        UnityEngine.Sprite? cached;
-        public int GetLength()=>1;
+        public int Length=1;
+        UnityEngine.Sprite[]? cached;
+        public int GetLength()=>Length;
         public UnityEngine.Sprite GetSprite(int index)
         {
-            if(cached==null) { var t=new UnityEngine.Texture2D(300,375,UnityEngine.TextureFormat.RGBA32,false);t.LoadFixture();t.hideFlags=UnityEngine.HideFlags.DontUnloadUnusedAsset;cached=UnityEngine.Sprite.Create(t,new(0,0,300,375),new(.53f,.575f),112.875f);cached.hideFlags=UnityEngine.HideFlags.DontUnloadUnusedAsset; }
-            return cached;
+            if(cached==null || cached[0]==null) { var t=new UnityEngine.Texture2D(300*Length,375,UnityEngine.TextureFormat.RGBA32,false);t.LoadFixture(Length);t.hideFlags=UnityEngine.HideFlags.DontUnloadUnusedAsset;cached=new UnityEngine.Sprite[Length];for(int i=0;i<Length;i++){cached[i]=UnityEngine.Sprite.Create(t,new(i*300,0,300,375),new(.53f,.575f),112.875f);cached[i].hideFlags=UnityEngine.HideFlags.DontUnloadUnusedAsset;} }
+            return cached[index];
         }
     }
     public static class MoreCosmic { public static readonly Dictionary<string,Hat> AllHats=new(); public static readonly Dictionary<string,Visor> AllVisors=new(); }

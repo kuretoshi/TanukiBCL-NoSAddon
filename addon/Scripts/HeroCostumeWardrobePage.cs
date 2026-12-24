@@ -153,9 +153,10 @@ internal static class HeroCostumeWardrobePage
             var cell = Widget(page, NebulaAPI.GUI.RawButton(GUIAlignment.Center, Text(cellWidth - .2f, cellHeight - .16f), "", _ => {
                 page.Draft = page.Draft.With(page.Slot, option.Id); Draw(page);
             }, margin: .03f), x, y, cellWidth, cellHeight);
-            var sprite = Artwork(option);
+            Sprite? sprite;
             if (option.Id == HeroCostumeCatalog.DefaultId(page.Kind,page.Slot) && HeroPartSprites.Get(page.Kind,page.Slot,"Main:0") is HeroPartSprites.Frame thumbnail)
             { var lease = HeroPartSprites.Borrow(thumbnail,page.Draft.Color); page.Sprites.Add(lease); sprite = lease.Sprite; }
+            else sprite = Artwork(option);
             if (sprite != null)
             {
                 var image = new GameObject("CostumeThumbnail"); image.layer = page.Root.layer; image.transform.SetParent(cell.transform, false);

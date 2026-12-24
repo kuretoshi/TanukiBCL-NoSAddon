@@ -96,7 +96,7 @@ internal static class HeroPartSprites
             var lease = new Lease(frame,value); Trim(); return lease;
         }
     }
-    private static readonly Dictionary<HeroKind, Dictionary<string, Frame>> originals = new();
+    private static readonly Dictionary<(HeroKind, HeroCostumeSlot, string), Dictionary<int, Frame>> originals = new();
     private static readonly Dictionary<(Frame,string), Variant> variants = new();
     private static long tick;
     private static int cachedPixels;
@@ -127,44 +127,53 @@ internal static class HeroPartSprites
             UnityEngine.Object.Destroy(unused.Value.Sprite); UnityEngine.Object.Destroy(unused.Value.Texture);
         }
     }
-    private static Dictionary<string, Frame> Load(HeroKind kind)
+    private static Dictionary<int, Frame> Load(HeroKind kind, HeroCostumeSlot slot, string pose)
     {
-        if (originals.TryGetValue(kind,out var loaded)) return loaded;
-        var frames = new Dictionary<string,Frame>();
+        var key = (kind,slot,pose);
+        if (originals.TryGetValue(key,out var loaded)) return loaded;
+        var frames = new Dictionary<int,Frame>();
+        // Opening the wardrobe only needs Main for the displayed parts. Do not
+        // decode walking, ladder, vent or zipline strips until that pose is used.
+        var source = HeroNativePartSource.For(kind).FirstOrDefault(s => s.Slot == slot && s.Pose == pose);
+        if (source == null) return frames;
         try
         {
-            foreach (var source in HeroNativePartSource.For(kind))
+            using var stream = HeroNativePartSource.Open(source); using var bytes = new MemoryStream(); stream.CopyTo(bytes);
+            var texture = new Texture2D(2,2,TextureFormat.RGBA32,false);
+            try
             {
-                using var stream = HeroNativePartSource.Open(source); using var bytes = new MemoryStream(); stream.CopyTo(bytes);
-                var texture = new Texture2D(2,2,TextureFormat.RGBA32,false);
-                try
+                GraphicsHelper.LoadImage(texture,bytes.ToArray(),false);
+                int count = source.Image.GetLength();
+                if (count < 1) throw new InvalidOperationException("Invalid NoS hero frame count.");
+                // Unity property reads cross IL2CPP; never fetch the strip
+                // width once per pixel while scanning/copying the frames.
+                int stripWidth = texture.width, width = stripWidth/count, height = texture.height;
+                if (width < 1 || stripWidth%count != 0 || width > 4096 || height > 4096) throw new InvalidOperationException("Invalid NoS hero image strip.");
+                var pixels = texture.GetPixels32().ToArray();
+                for (int i = 0; i < count; i++)
                 {
-                    GraphicsHelper.LoadImage(texture,bytes.ToArray(),false);
-                    int count = source.Image.GetLength();
-                    if (count < 1) throw new InvalidOperationException("Invalid NoS hero frame count.");
-                    int width = texture.width/count, height = texture.height;
-                    if (width < 1 || texture.width%count != 0 || width > 4096 || height > 4096) throw new InvalidOperationException("Invalid NoS hero image strip.");
-                    var pixels = texture.GetPixels32().ToArray();
-                    for (int i = 0; i < count; i++)
-                    {
-                        int left=width,right=-1,bottom=height,top=-1;
-                        for (int y=0;y<height;y++) for (int x=0;x<width;x++)
-                            if (pixels[y*texture.width+i*width+x].a > 0) { left=Math.Min(left,x);right=Math.Max(right,x);bottom=Math.Min(bottom,y);top=Math.Max(top,y); }
-                        if (right < 0) continue; // Rear ladder visor is transparent.
-                        int w=right-left+1,h=top-bottom+1, index=i;
-                        var frame = new Frame { Kind=kind,Slot=source.Slot,Width=w,Height=h,Pixels=new Color32[w*h],Left=left,Top=height-top-1,CanvasHeight=height,
-                            X=(left+w*.5f-width*.53f)/112.875f,Y=(bottom+h*.5f-height*.575f)/112.875f,NativeSprite=()=>source.Image.GetSprite(index) };
-                        for (int y=0;y<h;y++) for (int x=0;x<w;x++) frame.Pixels[y*w+x]=pixels[(bottom+y)*texture.width+i*width+left+x];
-                        frames.Add(source.Pose+":"+i+"|"+source.Slot,frame);
-                    }
+                    int left=width,right=-1,bottom=height,top=-1;
+                    for (int y=0;y<height;y++) for (int x=0;x<width;x++)
+                        if (pixels[y*stripWidth+i*width+x].a > 0) { left=Math.Min(left,x);right=Math.Max(right,x);bottom=Math.Min(bottom,y);top=Math.Max(top,y); }
+                    if (right < 0) continue; // Rear ladder visor is transparent.
+                    int w=right-left+1,h=top-bottom+1, index=i;
+                    var frame = new Frame { Kind=kind,Slot=source.Slot,Width=w,Height=h,Pixels=new Color32[w*h],Left=left,Top=height-top-1,CanvasHeight=height,
+                        X=(left+w*.5f-width*.53f)/112.875f,Y=(bottom+h*.5f-height*.575f)/112.875f,NativeSprite=()=>source.Image.GetSprite(index) };
+                    for (int y=0;y<h;y++) Array.Copy(pixels,(bottom+y)*stripWidth+i*width+left,frame.Pixels,y*w,w);
+                    frames.Add(i,frame);
                 }
-                finally { UnityEngine.Object.Destroy(texture); }
             }
-            originals.Add(kind,frames); return frames;
+            finally { UnityEngine.Object.Destroy(texture); }
+            originals.Add(key,frames); return frames;
         }
         catch { foreach (var frame in frames.Values) if (frame.original != null) UnityEngine.Object.Destroy(frame.original); throw; }
     }
-    internal static Frame? Get(HeroKind kind, HeroCostumeSlot slot, string pose) => Load(kind).TryGetValue(pose+"|"+slot,out var frame) ? frame : null;
+    internal static Frame? Get(HeroKind kind, HeroCostumeSlot slot, string pose)
+    {
+        int separator = pose.IndexOf(':');
+        if (separator <= 0 || !int.TryParse(pose.AsSpan(separator+1),out int index) || index < 0) return null;
+        return Load(kind,slot,pose.Substring(0,separator)).TryGetValue(index,out var frame) ? frame : null;
+    }
     internal static Sprite? Thumbnail(HeroCostumeOption option) => Get(option.Kind,option.Slot,"Main:0")?.Sprite;
     internal static Lease Borrow(Frame frame, string color) => color.Length == 0 || frame.Slot == HeroCostumeSlot.Visor
         ? new Lease(frame,frame.Sprite) : Lease.Colored(frame,color);

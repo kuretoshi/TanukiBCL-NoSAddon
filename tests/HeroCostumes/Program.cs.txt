@@ -145,15 +145,45 @@ Console.WriteLine("PASS native color picker: NoS orientation and quantization, c
 foreach(var kind in new[]{HeroKind.Super,HeroKind.Evil}) foreach(var slot in new[]{HeroCostumeSlot.Skin,HeroCostumeSlot.Hat,HeroCostumeSlot.Visor})
 {
     string name="TanukiBCL_"+kind+"Hero"+slot;
+    CosmicImage Fixture(string pose,int length)
+    {
+        string address=name+"_"+pose+".png";
+        string directory=slot==HeroCostumeSlot.Visor?"visors":"hats";
+        Nebula.Modules.NebulaAddon.Resources["MoreCosmic/"+directory+"/"+address]=new[]{(byte)length};
+        return new CosmicImage {Address=address,Length=length};
+    }
     if(slot==HeroCostumeSlot.Visor)
-    { MoreCosmic.AllVisors[CosmicVisor.IdToProductId(name)]=new();MoreCosmic.AllVisors[CosmicVisor.IdToProductId(name+"Zipline")]=new(); }
+    { MoreCosmic.AllVisors[CosmicVisor.IdToProductId(name)]=new(){Main=Fixture("Main",1),Move=Fixture("Move",12),Climb=Fixture("Climb",2),ClimbDown=Fixture("ClimbDown",1),EnterVent=Fixture("EnterVent",1)};MoreCosmic.AllVisors[CosmicVisor.IdToProductId(name+"Zipline")]=new(){Main=Fixture("Zipline",4)}; }
     else
-    { MoreCosmic.AllHats[CosmicHat.IdToProductId(name)]=new();MoreCosmic.AllHats[CosmicHat.IdToProductId(name+"Zipline")]=new(); }
+    { MoreCosmic.AllHats[CosmicHat.IdToProductId(name)]=new(){Main=Fixture("Main",1),Move=Fixture("Move",12),Climb=Fixture("Climb",2),ClimbDown=Fixture("ClimbDown",1),EnterVent=Fixture("EnterVent",1)};MoreCosmic.AllHats[CosmicHat.IdToProductId(name+"Zipline")]=new(){Main=Fixture("Zipline",4)}; }
 }
+int coldDecodes=Nebula.Utilities.GraphicsHelper.Decodes, coldWidthReads=UnityEngine.Texture2D.WidthReads;
 var cacheFrame=HeroPartSprites.Get(HeroKind.Super,HeroCostumeSlot.Skin,"Main:0")!;
+Console.WriteLine($"Hero cold thumbnail work: {Nebula.Utilities.GraphicsHelper.Decodes-coldDecodes} PNG decodes, {UnityEngine.Texture2D.WidthReads-coldWidthReads} Unity width reads.");
+Check(Nebula.Utilities.GraphicsHelper.Decodes-coldDecodes==1 && Nebula.Modules.NebulaAddon.Opened.Count==1,"One cold thumbnail decodes only its own Main image, not the other 17 strips");
+Check(UnityEngine.Texture2D.WidthReads-coldWidthReads<=2,"Image scanning reads Unity texture width once, not once per pixel");
+Check(ReferenceEquals(cacheFrame,HeroPartSprites.Get(HeroKind.Super,HeroCostumeSlot.Skin,"Main:0")) && Nebula.Utilities.GraphicsHelper.Decodes-coldDecodes==1,"Returning to a cached part performs no PNG decode");
+HeroPartSprites.Get(HeroKind.Super,HeroCostumeSlot.Hat,"Main:0");HeroPartSprites.Get(HeroKind.Super,HeroCostumeSlot.Visor,"Main:0");
+Check(Nebula.Utilities.GraphicsHelper.Decodes-coldDecodes==3,"The full idle preview loads only the three Main strips");
+int idleDecodes=Nebula.Utilities.GraphicsHelper.Decodes;
+for(int i=0;i<12;i++) Check(HeroPartSprites.Get(HeroKind.Super,HeroCostumeSlot.Skin,"Move:"+i)?.Pixels[0].b==230,"Every lazy walking frame keeps the source pixels");
+Check(Nebula.Utilities.GraphicsHelper.Decodes-idleDecodes==1,"Twelve walking frames share one deferred strip decode");
+int hotDecodes=Nebula.Utilities.GraphicsHelper.Decodes;
+for(int i=0;i<1000;i++) HeroPartSprites.Get(HeroKind.Super,HeroCostumeSlot.Skin,"Move:"+(i%12));
+Check(Nebula.Utilities.GraphicsHelper.Decodes==hotDecodes,"Animation updates never reopen already loaded strips");
+Check(HeroPartSprites.Get(HeroKind.Super,HeroCostumeSlot.Skin,"Main:-1")==null && HeroPartSprites.Get(HeroKind.Super,HeroCostumeSlot.Skin,"invalid")==null && Nebula.Utilities.GraphicsHelper.Decodes==hotDecodes,"Malformed poses do not load images");
+string retryPath="MoreCosmic/hats/TanukiBCL_EvilHeroSkin_EnterVent.png";
+Nebula.Modules.NebulaAddon.Resources[retryPath]=new byte[]{0};
+try {HeroPartSprites.Get(HeroKind.Evil,HeroCostumeSlot.Skin,"EnterVent:0");throw new Exception("Broken strip must fail");}catch(System.IO.IOException) { }
+Nebula.Modules.NebulaAddon.Resources[retryPath]=new byte[]{1};
+Check(HeroPartSprites.Get(HeroKind.Evil,HeroCostumeSlot.Skin,"EnterVent:0")!=null,"A failed lazy strip load can be retried without poisoning the cache");
+Console.WriteLine("PASS hero lazy loading: cold thumbnail 18->1 PNG decode, idle preview 18->3; Unity width reads per strip 112500+->1; walking strip shared by 12 frames, hot frames perform zero decodes and failed loads recover.");
 Check(cacheFrame.Width==2 && cacheFrame.Height==2,"NoS definition-backed loader crops transparent padding without changing source pixels");
 var originalSprite=cacheFrame.Sprite;
 using(var firstColor=HeroPartSprites.Borrow(cacheFrame,"#44CC88")) { }
+int coloredObjects=UnityEngine.Object.Instances.Count;
+for(int i=0;i<100;i++) using(var sameColor=HeroPartSprites.Borrow(cacheFrame,"#44CC88")) { }
+Check(UnityEngine.Object.Instances.Count==coloredObjects,"Repeated transformation/preview colors reuse the texture instead of recoloring it");
 int beforeUnload=UnityEngine.Object.Instances.Count;
 UnityEngine.Object.UnloadUnusedAssets();
 Check(originalSprite!=null && originalSprite.texture!=null && ReferenceEquals(cacheFrame.Sprite,originalSprite),"Switching tabs cannot unload cached original sprite/texture");

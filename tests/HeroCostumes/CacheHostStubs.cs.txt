@@ -21,13 +21,16 @@ namespace UnityEngine
     public struct Vector2 {public float x,y;public Vector2(float x,float y){this.x=x;this.y=y;} }
     public sealed class Texture2D : Object
     {
-        public int width,height;public FilterMode filterMode;public TextureWrapMode wrapMode;
+        public static int WidthReads;
+        int pixelWidth;
+        public int width {get {WidthReads++;return pixelWidth;}set {pixelWidth=value;}}
+        public int height;public FilterMode filterMode;public TextureWrapMode wrapMode;
         Color32[] pixels;
         public Texture2D(int w,int h,TextureFormat format,bool mipmaps){width=w;height=h;pixels=new Color32[w*h];}
         public void SetPixels32(Color32[] p){if(Destroyed)throw new InvalidOperationException("Destroyed texture");pixels=p.ToArray();}
         public Color32[] GetPixels32(){if(Destroyed)throw new InvalidOperationException("Destroyed texture");return pixels.ToArray();}
         public void Apply(bool mipmaps,bool unreadable){ }
-        public void LoadFixture(){width=300;height=375;pixels=new Color32[width*height];for(int y=20;y<22;y++)for(int x=10;x<12;x++)pixels[y*width+x]=new(10,20,230,255);}
+        public void LoadFixture(int count=1){int stride=300*count;width=stride;height=375;pixels=new Color32[stride*height];for(int i=0;i<count;i++)for(int y=20;y<22;y++)for(int x=10;x<12;x++)pixels[y*stride+i*300+x]=new(10,20,230,255);}
     }
     public sealed class Sprite : Object
     {
@@ -40,13 +43,20 @@ namespace UnityEngine
 }
 namespace Nebula.Utilities
 {
-    public static class GraphicsHelper { public static bool LoadImage(UnityEngine.Texture2D texture,byte[] bytes,bool unreadable){texture.LoadFixture();return true;} }
+    public static class GraphicsHelper
+    {
+        public static int Decodes;
+        public static bool LoadImage(UnityEngine.Texture2D texture,byte[] bytes,bool unreadable)
+        {Decodes++;if(bytes.Length==0||bytes[0]==0)throw new System.IO.IOException("Broken fixture image");texture.LoadFixture(bytes[0]);return true;}
+    }
 }
 namespace Nebula.Modules
 {
     public sealed class NebulaAddon
     {
         public static NebulaAddon GetAddon(string id)=>new();
-        public System.IO.Stream OpenStream(string path)=>new System.IO.MemoryStream(new byte[]{1});
+        public static readonly List<string> Opened=new();
+        public static readonly Dictionary<string,byte[]> Resources=new();
+        public System.IO.Stream OpenStream(string path){Opened.Add(path);return new System.IO.MemoryStream(Resources.TryGetValue(path,out var bytes)?bytes:new byte[]{1});}
     }
 }
