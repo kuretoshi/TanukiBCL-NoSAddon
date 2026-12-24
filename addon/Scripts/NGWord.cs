@@ -162,11 +162,11 @@ public sealed class NGWord : DefinedModifierTemplate, DefinedAllocatableModifier
             if (text != null && meeting != meetingText) DestroyText();
             if (text == null) CreateText(meeting);
             if (text == null) return;
-            text.gameObject.SetActive(!MyPlayer.IsDisconnected);
             string status = MyPlayer.IsDead ? "dead" : !SpeechEligible ? "paused" : HeroSpeechHost.ReadyFor(MyPlayer.PlayerId) ? "active" : "disconnected";
-            string state = NebulaAPI.Language.Translate("role.tanukiNGWord." + status);
-            text.text = HideOwnWord && !MyPlayer.IsDead ? "<size=65%>" + state + "</size>" :
-                NebulaAPI.Language.Translate("role.tanukiNGWord.hud") + "「" + (entry?.Display ?? "—") + "」\n<size=65%>" + state + "</size>";
+            string state = status == "active" ? "" : "<size=65%>" + NebulaAPI.Language.Translate("role.tanukiNGWord." + status) + "</size>";
+            text.text = HideOwnWord && !MyPlayer.IsDead ? state :
+                NebulaAPI.Language.Translate("role.tanukiNGWord.hud") + "「" + (entry?.Display ?? "—") + "」" + (state.Length > 0 ? "\n" + state : "");
+            text.gameObject.SetActive(!MyPlayer.IsDisconnected && text.text.Length > 0);
         }
         private void UpdateNameLabel()
         {
