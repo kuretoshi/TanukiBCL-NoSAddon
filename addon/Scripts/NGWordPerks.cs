@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using HarmonyLib;
 using Nebula.Modules;
 using Nebula.Roles;
 using Nebula.Utilities;
@@ -46,7 +47,27 @@ internal sealed class NGWordPerks
 
     // Resolve the same three RPCs on every client during preprocessing.
     static NGWordPerks() { }
-    internal static void Initialize() { }
+    internal static void Initialize()
+    {
+        var dictionary = AccessTools.Method(typeof(HelpScreen), "ShowAssignableScreen");
+        if (dictionary != null)
+            new Harmony("tanuki.bcl.roles.ngPerkDictionary").Patch(dictionary,
+                postfix: new HarmonyMethod(typeof(NGWordPerks), nameof(AppendPerksToDictionary)));
+    }
+
+    // Reuse the native perk tooltips without registering any spawnable perks.
+    private static void AppendPerksToDictionary(IMetaWidgetOld __result)
+    {
+        if (__result is not MetaWidgetOld.ScrollView { Inner: MetaWidgetOld inner }) return;
+        var gui = NebulaAPI.GUI;
+        inner.Append(new MetaWidgetOld.VerticalMargin(0.2f));
+        inner.Append(new MetaWidgetOld.WrappedWidget(gui.LocalizedText(Virial.Media.GUIAlignment.Left,
+            gui.GetAttribute(Virial.Text.AttributeAsset.DocumentTitle), "tanuki.ngMode.perksTitle")));
+        inner.Append(new MetaWidgetOld.VerticalMargin(0.1f));
+        inner.Append(Definitions, perk => new MetaWidgetOld.WrappedWidget(
+            perk.GetPerkImageWidget(true, overlay: () => perk.GetPerkWidget())), 8, -1, 0, 0.7f);
+    }
+
     internal static void Grant(Player player, NGReward kind, int task) => GrantRpc.Invoke((player, (byte)kind, task));
 
     private static string Text(string key) => NebulaAPI.Language.Translate("tanuki.ngMode." + key);

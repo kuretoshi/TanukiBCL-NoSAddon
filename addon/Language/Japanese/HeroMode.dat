@@ -1,6 +1,6 @@
 "gamemode.tanukiHero" : "ヒーローモード"
 "options.tanukiHeroMode" : "ヒーローモード"
-"options.tanukiHeroMode.detail" : "スーパーヒーロー対イーヴィルヒーローの2陣営戦です。変身して相手陣営を全滅させると勝利します。変身クールタイムはこのモード専用です。"
+"options.tanukiHeroMode.detail" : "ヒーローモードの設定です"
 "options.tanukiHeroMode.superCooldown" : "スーパーヒーローの変身クールタイム"
 "options.tanukiHeroMode.evilCooldown" : "イーヴィルヒーローの変身クールタイム"
 "tanuki.heroMode.intro" : "声で変身し、相手陣営を全滅させよう！"

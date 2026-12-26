@@ -1,6 +1,6 @@
 "gamemode.tanukiHero" : "Hero Mode"
 "options.tanukiHeroMode" : "Hero Mode"
-"options.tanukiHeroMode.detail" : "Super Heroes face off against Evil Heroes. Transform and eliminate the opposing team to win. These transformation cooldowns apply only in Hero Mode."
+"options.tanukiHeroMode.detail" : "Hero Mode settings."
 "options.tanukiHeroMode.superCooldown" : "Super Hero transformation cooldown"
 "options.tanukiHeroMode.evilCooldown" : "Evil Hero transformation cooldown"
 "tanuki.heroMode.intro" : "Use your voice to transform and eliminate the other team!"
