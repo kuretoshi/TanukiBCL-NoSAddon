@@ -29,7 +29,8 @@ public static class AddonLinkState
         if (Find(state["muted"], player).HasValue) flags |= 1 << 9;
         var jam = Find(state["jamming"], player);
         if (Boolean(jam, "muted")) flags |= 1 << 10;
-        if (Boolean(jam, "lowpass")) flags |= 1 << 11;
+        // Bit 11 describes the active speaker filter. Heroes transform during tasks, jamming runs in meetings.
+        if (Boolean(Find(state["heroes"], player) ?? jam, "lowpass")) flags |= 1 << 11;
         if (jam.HasValue && jam.Value.TryGetProperty("pitch", out var pitch) && pitch.TryGetDouble(out double p) && Math.Abs(p - 1) > .0001) flags |= 1 << 12;
         if (Find(state["megaphones"], player).HasValue) flags |= 1 << 13;
         if (Find(state["dying"], player).HasValue) flags |= 1 << 14;

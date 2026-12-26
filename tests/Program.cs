@@ -8,6 +8,7 @@ if (args.Contains("--parrot-test")) { ParrotTests.Run(Check); return; }
 if (args.Length == 1 && args[0] == "--wall-ear-test") { WallEarTests.Run(Check); return; }
 
 if (args.Length == 1 && args[0] == "--direct-test-server") { await DirectVoiceTests.Serve(); return; }
+if (args.Length == 1 && args[0] == "--ng-mode-test") { NGWordModeTests.Run(Check); return; }
 if (args.Length == 1 && args[0] == "--ng-files-test") { NGWordTests.Run(Check); NGWordFileTests.Run(Check); return; }
 if (args.Length == 1 && args[0] == "--hero-phrase-test") { HeroPhraseTests.Run(Check); HeroTransformTests.Run(Check); return; }
 
@@ -19,6 +20,7 @@ ParrotTests.Run(Check);
 WallEarTests.Run(Check);
 HeroTransformTests.Run(Check);
 HeroPhraseTests.Run(Check);
+NGWordModeTests.Run(Check);
 NGWordTests.Run(Check);
 NGWordFileTests.Run(Check);
 static bool Sample(LoudnessGate gate, long seq, double time, double rms = .5, bool active = true)

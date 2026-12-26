@@ -20,7 +20,7 @@ using UdpClient = TanukiBCL.Compatibility.RuntimeUdpClient;
 namespace TanukiBCL.Roles;
 
 // Every PC publishes its own jobs. Only the host publishes remote candidates;
-// BCL admits remote audio only for positively identified Web/mobile peers.
+// BCL selects Web/mobile peers and PCs that explicitly request this host.
 [NebulaPreprocess(PreprocessPhase.PostRoles)]
 public static class HeroSpeechHost
 {

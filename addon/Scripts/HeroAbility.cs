@@ -34,6 +34,7 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
     public static void EnsureRpcRegistered() { }
     private readonly HeroKind kind;
     private readonly HeroRoleSettings settings;
+    private readonly bool heroMode;
     private string[] speechWords = new[] { "変身" };
     private HeroCostumeSelection armedCostume = null!;
     private readonly HeroTransformState state = new();
@@ -50,18 +51,24 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
     private bool Eligible => Alive && !HeroSpeechHost.IsPresent(MeetingHud.Instance) && !HeroSpeechHost.IsPresent(ExileController.Instance) &&
         AmongUsClient.Instance != null && AmongUsClient.Instance.GameState == InnerNet.InnerNetClient.GameStates.Started;
     private bool Transformed => state.Active && Eligible && state.Remaining(Now) > 0;
-    private bool CanUseKill => Eligible && HeroTransformState.AllowsKill(kind, Transformed, settings.CanKillBeforeTransform);
+    private bool CanUseKill => Eligible && HeroTransformState.AllowsKill(kind, Transformed, settings.CanKillBeforeTransform, heroMode);
     public bool SpeechEligible => Eligible;
     public object SpeechJob => new { playerId = MyPlayer.PlayerId, kind = "hero", request = state.Waiting ? armedSequence : 0,
         expires = state.Waiting ? speechExpiry : 0, words = speechWords };
     bool IPlayerAbility.HideKillButton => true;
+    bool IPlayerAbility.BlockCallingEmergencyMeeting => heroMode;
+    bool IPlayerAbility.BlockSabotage => heroMode;
+    bool IPlayerAbility.HasReportButton => !heroMode;
+    bool IPlayerAbility.CanReport => !heroMode;
 
     public HeroAbility(Player player, HeroKind kind, HeroRoleSettings settings) : base(player)
     {
         this.kind = kind; this.settings = settings; armedCostume = HeroCostumeSelection.Default(kind);
+        heroMode = HeroMode.IsSelected;
         if (!AmOwner) return;
         var icon = kind == HeroKind.Super ? HeroVisual.SuperTransformIcon : HeroVisual.EvilTransformIcon;
-        transformButton = NebulaAPI.Modules.AbilityButton(this, player, VirtualKeyInput.FixedAbility, settings.Cooldown,
+        float cooldown = heroMode ? HeroMode.Cooldown(kind) : settings.Cooldown;
+        transformButton = NebulaAPI.Modules.AbilityButton(this, player, VirtualKeyInput.FixedAbility, cooldown,
             "tanukiHero.transform", icon,
             _ => Eligible && player.CanMove && !state.Waiting && !state.Active && HeroSpeechHost.ReadyFor(player.PlayerId),
             _ => Alive);
@@ -73,7 +80,7 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
         transformButton.StartCoolDown();
         killButton = NebulaAPI.Modules.KillButton(this, player, true, VirtualKeyInput.Kill, settings.KillCooldown,
             kind == HeroKind.Super ? "tanukiHero.justice" : "kill", ModAbilityButton.LabelType.Impostor, null, Kill,
-            target => kind == HeroKind.Super || !target.IsImpostor,
+            CanTarget,
             _ => CanUseKill && player.CanMove, _ => CanUseKill);
     }
     private void Arm()
@@ -108,12 +115,15 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
             DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() >= speechExpiry) return;
         TransformRpc.Invoke((MyPlayer, sequence));
     }
+    private void PublishTransformation() =>
+        HeroTransformBroadcast.Set(MyPlayer.PlayerId, kind, !heroMode && settings.Lowpass);
+
     private void Transform(int sequence)
     {
         if (!Eligible || sequence != armedSequence || !state.CanHearTrigger(Now) ||
             !state.Transform(sequence, Now, settings.Seconds)) return;
-        HeroTransformBroadcast.Set(MyPlayer.PlayerId, kind);
-        if (AmOwner && settings.HideName)
+        PublishTransformation();
+        if (AmOwner && !heroMode && settings.HideName)
         {
             nameHidden = true;
             MyPlayer.GainAttribute(PlayerAttributes.HiddenName, (float)state.Duration, false, 0, HiddenNameTag);
@@ -128,11 +138,14 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
         }
         if (AmOwner) transformButton?.StartEffect();
     }
+    private bool CanTarget(Player target) => heroMode
+        ? HeroModeRules.Opponents(kind, HeroMode.KindOf(target))
+        : kind == HeroKind.Super || !target.IsImpostor;
     private void Kill(Player target, ModAbilityButton button)
     {
         if (!CanUseKill || target.IsDead || target.IsDisconnected || target.PlayerId == MyPlayer.PlayerId) return;
-        if (kind == HeroKind.Evil && target.IsImpostor) return;
-        if (HeroTransformState.Misfires(kind, target.Role.Role.Category == RoleCategory.CrewmateRole))
+        if (!CanTarget(target)) return;
+        if (!heroMode && HeroTransformState.Misfires(kind, target.Role.Role.Category == RoleCategory.CrewmateRole))
             MyPlayer.Suicide(PlayerStates.Misfired, null, KillParameter.NormalKill);
         else
             MyPlayer.MurderPlayer(target, kind == HeroKind.Super ? AddonDeathStates.SuperHero : AddonDeathStates.EvilHero,
@@ -142,8 +155,13 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
     [OnlyMyPlayer]
     private void CheckKill(PlayerCheckKilledEvent ev)
     {
-        HeroKind? killer = ev.Killer.Role.Role == SuperHero.MyRole ? HeroKind.Super :
-            ev.Killer.Role.Role == EvilHero.MyRole ? HeroKind.Evil : null;
+        HeroKind? killer = HeroMode.KindOf(ev.Killer);
+        if (heroMode)
+        {
+            if (!HeroModeRules.Opponents(kind, killer) || ev.Killer.Role.GetAbility<HeroAbility>()?.Transformed != true)
+                ev.Result = KillResult.ObviousGuard;
+            return;
+        }
         if (HeroTransformState.BlocksKill(kind, Transformed, ev.Killer.PlayerId == MyPlayer.PlayerId, killer))
             ev.Result = KillResult.ObviousGuard;
     }
@@ -153,7 +171,7 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
         bool eligible = Eligible;
         bool failed = state.IsSpeechTimeout(now, eligible);
         if (state.Update(now, eligible)) Finish(failed);
-        if (Transformed) HeroTransformBroadcast.Set(MyPlayer.PlayerId, kind);
+        if (Transformed) PublishTransformation();
         visual?.Update();
         if (!AmOwner) return;
         transformButton?.SetLabel(state.Active ? "tanukiHero.active" : state.Waiting ? "tanukiHero.speak" :
@@ -162,6 +180,13 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
             button.SetRawLabel(NebulaAPI.Language.Translate("button.label.tanukiHero.speakWord").Replace("%WORD%", speechWords[0]));
     }
     private void LateUpdate(GameLateUpdateEvent ev) => visual?.LateUpdate();
+    // NoS may shorten all ability timers at game start using a standard-mode
+    // option. Apply the full Hero Mode setting after the button's own listener.
+    [Local, EventPriority(EventPriority.Low)]
+    private void OnStart(GameStartEvent ev)
+    {
+        if (heroMode) transformButton?.StartCoolDown();
+    }
     private void Finish(bool failed = false)
     {
         RestoreName();

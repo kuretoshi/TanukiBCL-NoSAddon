@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="384" height="128" viewBox="0 0 384 128">
+  <defs>
+    <path id="arrow" d="M15 84 C50 84 49 31 83 31 H87 V15 L116 41 L87 67 V51 H83 C63 51 59 104 17 104 Q10 104 10 97 V91 Q10 84 15 84Z"/>
+    <path id="bulb" d="M47 90 C46 75 26 69 26 47 A38 37 0 0 1 102 47 C102 69 82 75 81 90 L78 104 Q77 118 64 118 Q51 118 50 104Z"/>
+    <path id="base" d="M10 81 Q10 60 64 60 T118 81 V93 Q118 114 64 114 T10 93Z"/>
+    <path id="cap" d="M26 78 V53 Q26 32 64 32 T102 53 V78 C102 100 26 100 26 78Z"/>
+    <path id="rays" d="M14 34 L7 29 M12 52 L6 54 M114 34 L121 29 M116 52 L122 54"/>
+    <path id="alarm" d="M32 26 L24 15 M64 20 V8 M96 26 L104 15"/>
+  </defs>
+  <g stroke="#150e1a" stroke-linejoin="round" stroke-linecap="round" stroke-width="5.5">
+    <g id="shuffle">
+      <g stroke="white" stroke-width="10">
+        <use xlink:href="#arrow" transform="translate(0 128) scale(1 -1)"/>
+        <use xlink:href="#arrow"/>
+      </g>
+      <g transform="translate(0 128) scale(1 -1)">
+        <use xlink:href="#arrow" fill="#30c5a3"/>
+        <path d="M12 91 Q47 91 58 64 L67 71 Q47 103 13 101Z M70 37 L90 33 L90 22 L111 41 H84Z" fill="#6cffcf" stroke="none"/>
+        <use xlink:href="#arrow" fill="none"/>
+      </g>
+      <use xlink:href="#arrow" fill="#39dbff"/>
+      <path d="M13 97 C64 97 51 41 91 43 L111 41 L90 60 V48 C57 48 66 103 13 101Z" fill="#1994dc" stroke="none"/>
+      <use xlink:href="#arrow" fill="none"/>
+      <path d="M18 91 Q29 90 37 84 M69 45 Q74 38 86 38" stroke="white" stroke-width="4" fill="none"/>
+    </g>
+    <g id="hint" transform="translate(128)">
+      <use xlink:href="#rays" stroke="white" stroke-width="12"/>
+      <use xlink:href="#rays" stroke-width="8"/>
+      <use xlink:href="#rays" stroke="#ffd133" stroke-width="3"/>
+      <use xlink:href="#bulb" stroke="white" stroke-width="10"/>
+      <use xlink:href="#bulb" fill="#ffba14"/>
+      <path d="M30 46 A34 33 0 0 1 96 36 Q96 62 69 69 Q49 76 38 65 Q30 57 30 46Z" fill="#ffe852" stroke="none"/>
+      <path d="M39 41 Q42 27 58 23" stroke="white" stroke-width="8" fill="none"/>
+      <path d="M56 88 L54 64 Q40 49 51 48 Q63 47 54 64 H74 Q88 49 77 48 Q65 47 74 64 L72 88" fill="none" stroke="#a6550c" stroke-width="4"/>
+      <path d="M46 86 H82 L79 105 Q76 117 64 117 Q52 117 49 105Z" fill="#849aba"/>
+      <path d="M51 90 H72 L70 103 H53Z" fill="#d3eff9" stroke="none"/>
+      <path d="M48 97 L80 94 M51 106 L77 104" stroke-width="4.5"/>
+    </g>
+    <g id="meeting" transform="translate(256)">
+      <use xlink:href="#alarm" stroke="white" stroke-width="13"/>
+      <use xlink:href="#alarm" stroke-width="9"/>
+      <use xlink:href="#alarm" stroke="#ffce28" stroke-width="4"/>
+      <use xlink:href="#base" stroke="white" stroke-width="10"/>
+      <use xlink:href="#cap" stroke="white" stroke-width="10"/>
+      <use xlink:href="#base" fill="#596077"/>
+      <path d="M31 98 V107 M47 102 V111 M84 102 V110 M100 98 V107" stroke="#ffbc32" stroke-width="7"/>
+      <use xlink:href="#base" fill="none"/>
+      <ellipse cx="64" cy="80" rx="54" ry="20" fill="#c3d7e7"/>
+      <use xlink:href="#cap" fill="#bc1739"/>
+      <path d="M30 55 V78 Q33 87 60 90 V64Z" fill="#fb4134" stroke="none"/>
+      <ellipse cx="64" cy="52" rx="38" ry="20" fill="#ff5440"/>
+      <path d="M39 50 Q43 42 60 42" fill="none" stroke="white" stroke-width="6"/>
+      <path d="M72 53 L87 48" stroke="#faad89" stroke-width="4"/>
+    </g>
+  </g>
+</svg>

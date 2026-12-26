@@ -39,8 +39,12 @@ try
     var assemblyReferences = metadata.AssemblyReferences.Select(handle => metadata.GetString(metadata.GetAssemblyReference(handle).Name)).ToArray();
     if (assemblyReferences.Any(missing.Contains)) throw new Exception("Android output still has a static dependency on an excluded network assembly.");
     var types = metadata.TypeDefinitions.Select(handle => metadata.GetString(metadata.GetTypeDefinition(handle).Name)).ToHashSet();
-    foreach (string role in new[] { "SuperHero", "EvilHero", "NGWord", "VoiceStone", "CloneRole", "ParrotTrainer", "WallEar", "BitCharacter", "Sonarman", "VoiceAuthenticationTask" })
+    foreach (string role in new[] { "SuperHero", "EvilHero", "NGWord", "VoiceStone", "CloneRole", "ParrotTrainer", "WallEar", "BitCharacter", "Sonarman", "VoiceAuthenticationTask", "NGWordMode", "NGWordPerks", "HeroMode" })
         if (!types.Contains(role)) throw new Exception("Role missing from Android-mode output: " + role);
+    if (types.Contains("NGWordReward")) throw new Exception("Legacy NG reward modifier is still present.");
+    var referencesUsed = metadata.TypeReferences.Select(h => metadata.GetString(metadata.GetTypeReference(h).Name)).ToHashSet();
+    if (!referencesUsed.Contains("PerkDefinition") || !referencesUsed.Contains("PerkInstance"))
+        throw new Exception("Native NoS perk definitions or instances are missing.");
     Console.WriteLine($"PASS: {sources.Length} addon sources compiled with ANDROID; role definitions retained; no static Sockets/Security/NameResolution dependency.");
 }
 finally { if (File.Exists(output)) File.Delete(output); }

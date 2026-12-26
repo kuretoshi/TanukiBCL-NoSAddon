@@ -27,9 +27,9 @@ public sealed class NGWord : DefinedModifierTemplate, DefinedAllocatableModifier
     private static readonly IntegerConfiguration AssignCount = NebulaAPI.Configurations.Configuration(
         "options.role.tanukiNGWord.assignCount", (0, 24), 0, null,
         count => count == 0 ? NebulaAPI.Language.Translate("options.role.tanukiNGWord.everyone") : count.ToString());
-    public static int AssignmentCount => (int)AssignCount;
+    public static int AssignmentCount => NGWordMode.IsSelected ? 0 : (int)AssignCount;
     private static int TargetCount(int available) => AssignmentCount == 0 ? available : Math.Min(AssignmentCount, available);
-    public static bool UsesPlayerInput => Enabled && PlayerInput;
+    public static bool UsesPlayerInput => NGWordMode.IsSelected ? NGWordMode.PlayerInput : Enabled && PlayerInput && !HeroMode.IsSelected;
     public static readonly NGWord MyRole = new();
     private static object? assignedGame;
     private NGWord() : base("tanukiNGWord", new Virial.Color(245, 140, 70), new IConfiguration[] { Enabled, Meetings, HideOwnWord, PlayerInput, InputTime, AssignCount })
@@ -56,14 +56,18 @@ public sealed class NGWord : DefinedModifierTemplate, DefinedAllocatableModifier
     { assign100 = assignRandom = assignChance = 0; }
     void HasAssignmentRoutine.TryAssign(IRoleTable table)
     {
-        if (!Enabled || PlayerInput) return;
-        var entries = LoadWords().OrderBy(_ => Guid.NewGuid()).ToArray();
+        if (!Enabled || PlayerInput || NGWordMode.IsSelected || HeroMode.IsSelected) return;
+        Assign(table, LoadWords());
+    }
+    internal static void Assign(IRoleTable table, NGWordEntry[] words)
+    {
+        var entries = words.OrderBy(_ => Guid.NewGuid()).ToArray();
         int index = 0;
         var roster = table.GetAllPlayers().ToArray();
         foreach (var player in roster.OrderBy(_ => Guid.NewGuid()).Take(TargetCount(roster.Length)))
         {
             var word = entries[index++ % entries.Length];
-            table.SetModifier(player.playerId, this, word.Encode(System.Random.Shared.Next(1, int.MaxValue)));
+            table.SetModifier(player.playerId, MyRole, word.Encode(System.Random.Shared.Next(1, int.MaxValue)));
         }
     }
     // NoS freeplay bypasses modifier allocation. Apply the all-player option
@@ -71,7 +75,7 @@ public sealed class NGWord : DefinedModifierTemplate, DefinedAllocatableModifier
     public static void EnsureAllPlayersAssigned()
     {
         var game = NebulaAPI.CurrentGame;
-        if (!Enabled || PlayerInput || game == null || !AmongUsClient.Instance.AmHost || ReferenceEquals(game, assignedGame)) return;
+        if (!Enabled || PlayerInput || game == null || !AmongUsClient.Instance.AmHost || ReferenceEquals(game, assignedGame) || HeroMode.IsSelected || NGWordMode.IsSelected) return;
         if (PlayerControl.LocalPlayer == null || !PlayerControl.LocalPlayer.CanMove) return;
         var roster = game.GetAllPlayers().Where(p => !p.IsDisconnected && !p.IsDead).ToArray();
         if (roster.Length == 0) return;
@@ -98,18 +102,24 @@ public sealed class NGWord : DefinedModifierTemplate, DefinedAllocatableModifier
     public sealed class Instance : RuntimeAssignableTemplate, RuntimeModifier
     {
         DefinedModifier RuntimeModifier.Modifier => MyRole;
-        private readonly NGWordEntry? entry;
-        private readonly int request;
+        internal NGWordAssignment Assignment { get; }
+        private NGWordEntry? entry => Assignment.Entry;
+        private int request => Assignment.Request;
+        private readonly bool mode;
         private string? authorName;
-        private bool used;
+        private bool used { get => Assignment.Used; set => Assignment.Used = value; }
         private TMPro.TextMeshPro? text;
         private bool meetingText;
         private readonly NGWordNameLabel nameLabel = new();
         public Instance(Player player, int[] args) : base(player)
-        { entry = NGWordEntry.Decode(args); request = args.Length > 0 ? args[0] : 0; }
+        { Assignment = new(args); mode = NGWordMode.IsSelected; }
         void RuntimeAssignable.OnActivated()
         {
-            if (entry?.AuthorId is byte id) authorName = NebulaAPI.CurrentGame?.GetPlayer(id)?.Name;
+            RefreshAuthor();
+        }
+        internal void RefreshAuthor()
+        {
+            authorName = entry?.AuthorId is byte id ? NebulaAPI.CurrentGame?.GetPlayer(id)?.Name : null;
         }
         void RuntimeAssignable.DecorateNameConstantly(ref string name, bool canSeeAllInfo, bool inEndScene)
         {
@@ -127,7 +137,7 @@ public sealed class NGWord : DefinedModifierTemplate, DefinedAllocatableModifier
         }
         public bool SpeechEligible => !NGWordSubmission.Waiting && entry != null && !used && !MyPlayer.IsDead && !MyPlayer.IsDisconnected &&
             AmongUsClient.Instance != null && AmongUsClient.Instance.GameState == InnerNet.InnerNetClient.GameStates.Started &&
-            !HeroSpeechHost.IsPresent(IntroCutscene.Instance) && !HeroSpeechHost.IsPresent(ExileController.Instance) && (!HeroSpeechHost.IsPresent(MeetingHud.Instance) || Meetings);
+            !HeroSpeechHost.IsPresent(IntroCutscene.Instance) && !HeroSpeechHost.IsPresent(ExileController.Instance) && (!HeroSpeechHost.IsPresent(MeetingHud.Instance) || mode || Meetings);
         public object SpeechJob => new { playerId = MyPlayer.PlayerId, kind = "ng", request,
             expires = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 1400, words = entry!.Words };
         public void RecogniseSpeech(int value)
@@ -141,7 +151,7 @@ public sealed class NGWord : DefinedModifierTemplate, DefinedAllocatableModifier
             if (!AmOwner || value != request || entry == null || MyPlayer.IsDead || MyPlayer.IsDisconnected) return;
             if (AmongUsClient.Instance == null || AmongUsClient.Instance.GameState != InnerNet.InnerNetClient.GameStates.Started ||
                 HeroSpeechHost.IsPresent(IntroCutscene.Instance) || HeroSpeechHost.IsPresent(ExileController.Instance)) return;
-            if (HeroSpeechHost.IsPresent(MeetingHud.Instance) && !Meetings) return;
+            if (HeroSpeechHost.IsPresent(MeetingHud.Instance) && !mode && !Meetings) return;
             used = true;
             MyPlayer.Suicide(AddonDeathStates.NGWord, null, HeroSpeechHost.IsPresent(MeetingHud.Instance) ? KillParameter.MeetingKill : KillParameter.NormalKill);
         }
@@ -164,8 +174,11 @@ public sealed class NGWord : DefinedModifierTemplate, DefinedAllocatableModifier
             if (text == null) return;
             string status = MyPlayer.IsDead ? "dead" : !SpeechEligible ? "paused" : HeroSpeechHost.ReadyFor(MyPlayer.PlayerId) ? "active" : "disconnected";
             string state = status == "active" ? "" : "<size=65%>" + NebulaAPI.Language.Translate("role.tanukiNGWord." + status) + "</size>";
-            text.text = HideOwnWord && !MyPlayer.IsDead ? state :
-                NebulaAPI.Language.Translate("role.tanukiNGWord.hud") + "「" + (entry?.Display ?? "—") + "」" + (state.Length > 0 ? "\n" + state : "");
+            if (mode && !MyPlayer.IsDead && NGWordMode.Current?.HudMessage is { Length: > 0 } message)
+                state = "<size=65%>" + message + "</size>" + (state.Length == 0 ? "" : "  " + state);
+            string? visible = (mode || HideOwnWord) && !MyPlayer.IsDead ? Assignment.HintText : entry?.Display ?? "—";
+            text.text = visible == null ? state :
+                NebulaAPI.Language.Translate("role.tanukiNGWord.hud") + "「" + visible + "」" + (state.Length > 0 ? "\n" + state : "");
             text.gameObject.SetActive(!MyPlayer.IsDisconnected && text.text.Length > 0);
         }
         private void UpdateNameLabel()
@@ -174,7 +187,7 @@ public sealed class NGWord : DefinedModifierTemplate, DefinedAllocatableModifier
             // Reveal every assigned word to a dead viewer, including their own
             // and dead players' words, regardless of the living-player mode.
             bool ghostViewer = PlayerControl.LocalPlayer?.Data?.IsDead == true;
-            bool reveal = ghostViewer || (HideOwnWord && !AmOwner && !MyPlayer.IsDead);
+            bool reveal = ghostViewer || ((mode || HideOwnWord) && !AmOwner && !MyPlayer.IsDead);
             bool visible = reveal && entry != null && playing && !MyPlayer.IsDisconnected &&
                 !HeroSpeechHost.IsPresent(IntroCutscene.Instance) && !HeroSpeechHost.IsPresent(ExileController.Instance);
             nameLabel.Update(MyPlayer.PlayerId, entry?.Display ?? "", visible);

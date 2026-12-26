@@ -4,6 +4,7 @@ public static class HeroTransformTests
 {
     public static void Run(Action<bool, string> check)
     {
+        HeroModeTests.Run(check);
         VerifyBroadcast(check);
         var hero = new HeroTransformState();
         check(!hero.Active && !hero.Waiting, "untransformed hero starts without powers");
@@ -52,15 +53,29 @@ public static class HeroTransformTests
         string path = Path.Combine(directory, "TanukiBCL", "NoS", "hero-transforms-" + Environment.ProcessId + ".json");
         try
         {
-            HeroTransformBroadcast.Set(2, HeroKind.Super);
-            HeroTransformBroadcast.Set(3, HeroKind.Evil);
+            HeroTransformBroadcast.Set(2, HeroKind.Super, false);
+            HeroTransformBroadcast.Set(3, HeroKind.Evil, true);
             using var both = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
             var frame = both.RootElement;
             check(frame.GetProperty("pid").GetInt32() == Environment.ProcessId &&
                 frame.GetProperty("players").GetArrayLength() == 2, "both heroes are published for this game process");
             check(frame.GetProperty("players")[0].GetProperty("kind").GetString() == "super" &&
                 frame.GetProperty("players")[1].GetProperty("kind").GetString() == "evil", "published hero kinds are explicit");
+            var rows = frame.GetProperty("players");
+            check(!rows[0].GetProperty("lowpass").GetBoolean() && rows[1].GetProperty("lowpass").GetBoolean(),
+                "legacy output keeps independent hero low-pass choices");
+            const int lowpass = 1 << 11;
+            check((AddonLinkState.FlagsFor(2) & lowpass) == 0 && (AddonLinkState.FlagsFor(3) & lowpass) != 0,
+                "only the filtered hero sets the low-pass flag");
+            HeroTransformBroadcast.Set(2, HeroKind.Super, true);
+            HeroTransformBroadcast.Set(3, HeroKind.Evil, false);
+            var heroes = AddonLinkState.Snapshot(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())["heroes"];
+            check(heroes[0].GetProperty("lowpass").GetBoolean() && !heroes[1].GetProperty("lowpass").GetBoolean() &&
+                HeroTransformBroadcast.AddonKindFor(2) == 1 && HeroTransformBroadcast.AddonKindFor(3) == 2,
+                "filter changes publish immediately without changing the costume kind");
             HeroTransformBroadcast.Remove(2);
+            check((AddonLinkState.FlagsFor(2) & lowpass) == 0 && (AddonLinkState.FlagsFor(3) & lowpass) == 0,
+                "ending a transformation releases its filter without affecting the other hero");
             using var remaining = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
             check(remaining.RootElement.GetProperty("players").GetArrayLength() == 1 &&
                 remaining.RootElement.GetProperty("players")[0].GetProperty("playerId").GetInt32() == 3,
