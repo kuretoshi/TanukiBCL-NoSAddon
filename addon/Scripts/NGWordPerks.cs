@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using Nebula.Modules;
+using Nebula.Modules.GUIWidget;
 using Nebula.Roles;
 using Nebula.Utilities;
 using Virial;
@@ -60,12 +62,32 @@ internal sealed class NGWordPerks
     {
         if (__result is not MetaWidgetOld.ScrollView { Inner: MetaWidgetOld inner }) return;
         var gui = NebulaAPI.GUI;
-        inner.Append(new MetaWidgetOld.VerticalMargin(0.2f));
-        inner.Append(new MetaWidgetOld.WrappedWidget(gui.LocalizedText(Virial.Media.GUIAlignment.Left,
+        var section = new MetaWidgetOld();
+        section.Append(new MetaWidgetOld.VerticalMargin(0.2f));
+        section.Append(new MetaWidgetOld.WrappedWidget(gui.LocalizedText(Virial.Media.GUIAlignment.Left,
             gui.GetAttribute(Virial.Text.AttributeAsset.DocumentTitle), "tanuki.ngMode.perksTitle")));
-        inner.Append(new MetaWidgetOld.VerticalMargin(0.1f));
-        inner.Append(Definitions, perk => new MetaWidgetOld.WrappedWidget(
+        section.Append(new MetaWidgetOld.VerticalMargin(0.1f));
+        section.Append(Definitions, perk => new MetaWidgetOld.WrappedWidget(
             perk.GetPerkImageWidget(true, overlay: () => perk.GetPerkWidget())), 8, -1, 0, 0.7f);
+
+        // Match the translated heading by key, independent of language and column count.
+        // Older versions of NoS have no help columns, so the perks go at the end.
+        if (AccessTools.Field(typeof(MetaWidgetOld), "contents")?.GetValue(inner) is List<IMetaWidgetOld> rows)
+        {
+            var text = AccessTools.Field(typeof(NoSGUIText), "Text");
+            int column = rows.FindIndex(row =>
+                row is MetaWidgetOld.WrappedWidget { Widget: NoSGUIText title } &&
+                text?.GetValue(title) is Virial.Text.TextComponent label &&
+                label.TextForCompare == "help.column.category");
+            if (column >= 0)
+            {
+                // Keep the column heading's leading margin with its own section.
+                if (column > 0 && rows[column - 1] is MetaWidgetOld.VerticalMargin) column--;
+                rows.Insert(column, section);
+                return;
+            }
+        }
+        inner.Append(section);
     }
 
     internal static void Grant(Player player, NGReward kind, int task) => GrantRpc.Invoke((player, (byte)kind, task));
