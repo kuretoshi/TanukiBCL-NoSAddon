@@ -208,6 +208,31 @@ using(var held=HeroPartSprites.Borrow(cacheFrame,"#778899"))
 }
 Console.WriteLine("PASS native costume/cache lifecycle: standard definition-backed images, unload/return reuse, lost sprite/texture recovery, stale tint recovery, active leases and bounded memory.");
 
+// The dictionary and HUD retain the loader across rounds, even when Unity has
+// destroyed the native object behind its non-null managed reference.
+var icons = new[] { "SpeedUp", "Shield", "Warp", "SpeedDown", "KillStop", "Sonar", "Laser" }
+    .Select(name => VoiceRoleIcons.Cached("RoleIcons/Hero" + name + ".png", 1.46f))
+    .Concat(new[] {
+        VoiceRoleIcons.Cached("HeroHud/Blue.png", 2f), VoiceRoleIcons.Cached("HeroHud/Red.png", 2f),
+        VoiceRoleIcons.Cached("HeroHud/Bolt.png", .56f), VoiceRoleIcons.NGHint
+    }).ToArray();
+var firstOpen = icons.Select(icon => icon.GetSprite()).ToArray();
+UnityEngine.Object.UnloadUnusedAssets();
+for (int i = 0; i < icons.Length; i++)
+{
+    var restored = icons[i].GetSprite();
+    Check(VoiceRoleIcons.IsAlive(restored) && !ReferenceEquals(firstOpen[i], restored), "Reopen after native unload");
+    UnityEngine.Object.Destroy(restored.texture);
+    var repaired = icons[i].GetSprite();
+    Check(VoiceRoleIcons.IsAlive(repaired) && !ReferenceEquals(restored, repaired), "Recover texture-only loss");
+    UnityEngine.Object.Destroy(repaired);
+    Check(VoiceRoleIcons.IsAlive(icons[i].GetSprite()), "Recover sprite-only loss without reading a destroyed sprite");
+}
+int warmed = Nebula.Utilities.GraphicsHelper.Decodes;
+for (int i = 0; i < 100; i++) foreach (var icon in icons) icon.GetSprite();
+Check(Nebula.Utilities.GraphicsHelper.Decodes == warmed, "Live dictionary and HUD icons must be reused");
+Console.WriteLine("PASS hero perk and scoreboard images after unload, missing texture, missing sprite and repeated reuse.");
+
 sealed class RecordingCostume : IHeroTransformationCostume
 {
     readonly List<string> events;readonly string name;readonly bool throwDispose;

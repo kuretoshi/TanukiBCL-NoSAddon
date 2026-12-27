@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Nebula;
 using Nebula.Utilities;
 using TMPro;
@@ -8,10 +9,13 @@ namespace TanukiBCL.Roles;
 // A non-interactive scoreboard in the space freed by the task tracker.
 internal sealed class HeroScore
 {
-    private static Sprite? blue, red, bolt;
+    private static readonly WrapSpriteLoader Blue = VoiceRoleIcons.Cached("HeroHud/Blue.png", 2f);
+    private static readonly WrapSpriteLoader Red = VoiceRoleIcons.Cached("HeroHud/Red.png", 2f);
+    private static readonly WrapSpriteLoader Bolt = VoiceRoleIcons.Cached("HeroHud/Bolt.png", .56f);
+    private readonly List<SpriteRenderer> images = new(5);
     private readonly GameObject root;
     private readonly TextMeshPro allies, enemies;
-    internal bool Visible => root != null;
+    internal bool IsIntact => root != null && images.TrueForAll(image => image != null && VoiceRoleIcons.IsAlive(image.sprite));
 
     internal HeroScore(Transform parent, HeroKind team)
     {
@@ -22,7 +26,7 @@ internal sealed class HeroScore
         bool super = team == HeroKind.Super;
         allies = Side(-1, super);
         enemies = Side(1, !super);
-        Art("Clash", bolt ??= VoiceRoleIcons.Load("HeroHud/Bolt.png", .56f), 0f, -2f, false);
+        Art("Clash", Bolt.GetSprite(), 0f, -2f, false);
     }
 
     private SpriteRenderer Art(string name, Sprite sprite, float x, float z, bool flip)
@@ -33,13 +37,13 @@ internal sealed class HeroScore
         var image = obj.AddComponent<SpriteRenderer>();
         image.sprite = sprite;
         image.flipX = flip;
+        images.Add(image);
         return image;
     }
 
     private TextMeshPro Side(int side, bool super)
     {
-        var plate = super ? (blue ??= VoiceRoleIcons.Load("HeroHud/Blue.png", 2f)) :
-            (red ??= VoiceRoleIcons.Load("HeroHud/Red.png", 2f));
+        var plate = (super ? Blue : Red).GetSprite();
         Art("Plate", plate, side * 1.01f, 0f, side > 0);
         var face = Art("Hero", super ? VoiceRoleIcons.SuperHeroSprite : VoiceRoleIcons.EvilHeroSprite,
             side * 1.76f, -1f, super == (side > 0));

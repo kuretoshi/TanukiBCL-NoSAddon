@@ -41,6 +41,7 @@ public sealed class HeroTransformState
     public static bool BlocksKill(HeroKind defender, bool active, bool selfKill, HeroKind? killer) =>
         active && !selfKill && (!killer.HasValue || killer.Value == defender);
     public static bool Misfires(HeroKind kind, bool targetIsCrewmate) => kind == HeroKind.Super && targetIsCrewmate;
+    public static bool BlocksSabotage(HeroKind kind, bool heroMode) => heroMode || kind == HeroKind.Evil;
     public static bool AllowsKill(HeroKind kind, bool transformed, bool killBeforeTransform, bool heroMode = false) =>
         transformed || !heroMode && kind == HeroKind.Evil && killBeforeTransform;
 }

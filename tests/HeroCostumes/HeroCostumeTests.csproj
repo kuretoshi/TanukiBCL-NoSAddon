@@ -4,4 +4,5 @@
   <ItemGroup><Compile Include="../../addon/Scripts/HeroCostumeColor.cs" /><Compile Include="../../addon/Scripts/HeroAppearanceColor.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../../addon/Scripts/HeroColorPickerGeometry.cs" /></ItemGroup>
   <ItemGroup><Compile Include="CacheHostStubs.cs.txt" /><Compile Include="../../addon/Scripts/HeroPartSprites.cs" /><Compile Include="../../addon/Scripts/HeroNativePartSource.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../addon/Scripts/VoiceRoleIcons.cs" /></ItemGroup>
 </Project>

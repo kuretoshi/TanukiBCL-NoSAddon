@@ -41,8 +41,16 @@ namespace UnityEngine
         public static Sprite Create(Texture2D t,Rect r,Vector2 pivot,float ppu)=>new(t,r);
     }
 }
+namespace Virial.Media
+{
+    public interface Image { UnityEngine.Sprite GetSprite(); }
+}
 namespace Nebula.Utilities
 {
+    public sealed class WrapSpriteLoader(Func<UnityEngine.Sprite> supplier) : Virial.Media.Image
+    {
+        public UnityEngine.Sprite GetSprite() => supplier();
+    }
     public static class GraphicsHelper
     {
         public static int Decodes;
@@ -55,6 +63,11 @@ namespace Nebula.Modules
     public sealed class NebulaAddon
     {
         public static NebulaAddon GetAddon(string id)=>new();
+        public Resource GetResource(string path) => new(this, path);
+        public record Resource(NebulaAddon Addon, string Path)
+        {
+            public System.IO.Stream AsStream() => Addon.OpenStream(Path);
+        }
         public static readonly List<string> Opened=new();
         public static readonly Dictionary<string,byte[]> Resources=new();
         public System.IO.Stream OpenStream(string path){Opened.Add(path);return new System.IO.MemoryStream(Resources.TryGetValue(path,out var bytes)?bytes:new byte[]{1});}

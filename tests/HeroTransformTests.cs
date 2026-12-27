@@ -30,6 +30,7 @@ public static class HeroTransformTests
         check(!hero.Arm(double.NaN, 5) && !hero.Transform(3, 20, 121), "invalid times and duration are rejected");
         foreach (HeroKind kind in Enum.GetValues<HeroKind>())
         {
+            check(HeroTransformState.BlocksSabotage(kind, true), kind + " blocks sabotage in Hero Mode");
             var opposite = kind == HeroKind.Super ? HeroKind.Evil : HeroKind.Super;
             check(HeroTransformState.BlocksKill(kind, true, false, null), kind + " blocks ordinary killers when transformed");
             check(!HeroTransformState.BlocksKill(kind, false, false, null), kind + " has no guard before transformation");
@@ -37,6 +38,8 @@ public static class HeroTransformTests
             check(HeroTransformState.BlocksKill(kind, true, false, kind), kind + " does not lose its guard against the same hero role");
             check(!HeroTransformState.BlocksKill(kind, true, true, null), kind + " cannot block its own suicide");
         }
+        check(HeroTransformState.BlocksSabotage(HeroKind.Evil, false), "Evil Hero always blocks Impostor sabotage in normal mode");
+        check(!HeroTransformState.BlocksSabotage(HeroKind.Super, false), "Super Hero keeps normal Crewmate permissions");
         check(HeroTransformState.Misfires(HeroKind.Super, true), "Super Hero dies from targeting a crewmate");
         check(!HeroTransformState.Misfires(HeroKind.Super, false), "Super Hero can kill impostors and neutrals");
         check(!HeroTransformState.Misfires(HeroKind.Evil, true), "Evil Hero can kill crewmates without misfire");

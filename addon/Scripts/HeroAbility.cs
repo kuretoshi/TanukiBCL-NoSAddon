@@ -63,7 +63,7 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
         expires = state.Waiting ? speechExpiry : 0, words = speechWords };
     bool IPlayerAbility.HideKillButton => true;
     bool IPlayerAbility.BlockCallingEmergencyMeeting => heroMode;
-    bool IPlayerAbility.BlockSabotage => heroMode;
+    bool IPlayerAbility.BlockSabotage => HeroTransformState.BlocksSabotage(kind, heroMode);
     bool IPlayerAbility.HasReportButton => !heroMode;
     bool IPlayerAbility.CanReport => !heroMode;
 

@@ -43,6 +43,7 @@ namespace Virial
 {
     public static class NebulaAPI
     {
+        public static Nebula.Modules.NebulaAddon GetAddon(string id) => Nebula.Modules.NebulaAddon.GetAddon(id);
         public static class Language { public static string Translate(string key)=>key; }
         public static class Logging { public static Logger NebulaLogger(string name)=>new(); }
         public sealed class Logger { public void Error(string message) { } }

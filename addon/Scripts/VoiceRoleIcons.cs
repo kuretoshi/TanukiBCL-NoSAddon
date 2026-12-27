@@ -57,14 +57,28 @@ public static class VoiceRoleIcons
         1.46f, 1.46f, 1.46f, 1.46f, 1.46f, 1.46f, 1.46f
     };
 
+    // Unity may unload a native sprite or its texture between matches while
+    // the managed reference still exists. A CLR null check misses that case.
+    internal static bool IsAlive(Sprite? sprite) => sprite != null && sprite.texture != null;
+
+    internal static WrapSpriteLoader Cached(string resource, float width)
+    {
+        Sprite? sprite = null;
+        return new WrapSpriteLoader(() =>
+        {
+            if (!IsAlive(sprite)) sprite = Load(resource, width);
+            return sprite!;
+        });
+    }
+
     private static Sprite Get(int index)
     {
-        if (Cache[index] != null) return Cache[index]!;
+        if (IsAlive(Cache[index])) return Cache[index]!;
         string resource = "RoleIcons/" + Names[index] + ".png";
         return Cache[index] = Load(resource, CanvasWidths[index]);
     }
 
-    internal static Sprite Load(string resource, float width)
+    private static Sprite Load(string resource, float width)
     {
         using var stream = Virial.NebulaAPI.GetAddon("tanuki.bcl.roles")?.GetResource(resource)?.AsStream()
             ?? throw new FileNotFoundException("Missing role icon: " + resource);

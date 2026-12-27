@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using HarmonyLib;
 using Nebula.Configuration;
 using Nebula.Modules;
 using Nebula.Roles.Assignment;
@@ -67,10 +68,26 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
     public bool AllowPerks => false;
     public bool CanGetTitle => false;
 
+    // The map shortcut bypasses the sabotage button's permission check.
+    // Select the task map before NoS dispatches Show, so it toggles only once.
+    private static void SelectHeroTaskMap(ref MapOptions __0)
+    {
+        if (__0.Mode != MapOptions.Modes.Sabotage ||
+            NebulaAPI.CurrentGame is not { LocalPlayer: { } local } game ||
+            KindOf(local) is not HeroKind kind ||
+            !HeroTransformState.BlocksSabotage(kind, game.GameMode is HeroMode)) return;
+
+        __0 = new MapOptions { Mode = MapOptions.Modes.Normal };
+    }
+
     public static void Preprocess(NebulaPreprocessor preprocessor)
     {
         HeroSpawn.Initialize();
+        HeroTasks.Initialize();
         HeroPerks.Initialize();
+        new Harmony("tanuki.bcl.roles.heroMap").Patch(
+            AccessTools.Method(typeof(MapBehaviour), nameof(MapBehaviour.Show)),
+            prefix: new HarmonyMethod(typeof(HeroMode), nameof(SelectHeroTaskMap)) { priority = Priority.First });
         // FreePlayRoleAllocator supplies one editable slot per player, then
         // broadcasts the edited table and starts the game in a single RPC.
         definition = preprocessor.RegisterGameMode("gamemode.tanukiHero", 2, typeof(HeroMode),
@@ -169,14 +186,14 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
         foreach (var player in game.GetAllPlayers())
             alive.Count(KindOf(player), player.IsDead, player.IsDisconnected);
         var (allies, enemies) = alive.RemainingFor(team);
-        if (counter?.Visible == true && displayed == (team, allies, enemies)) return;
-        if (counter?.Visible != true || displayed?.team != team)
+        if (counter?.IsIntact != true || displayed?.team != team)
         {
             counter?.Close();
             var hud = HudManager.Instance;
             if (hud == null) return;
             counter = new HeroScore(hud.transform, team);
         }
+        else if (displayed == (team, allies, enemies)) return;
         counter.Set(allies, enemies);
         displayed = (team, allies, enemies);
     }

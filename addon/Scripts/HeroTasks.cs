@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using HarmonyLib;
 using Nebula.Game;
 using Virial.Events.Player;
 using Virial.Game;
 using Object = UnityEngine.Object;
+using PlayerModInfo = Nebula.Player.PlayerModInfo;
 
 namespace TanukiBCL.Roles;
 
@@ -13,6 +15,20 @@ internal sealed class HeroTasks
     private NormalPlayerTask[] pool = Array.Empty<NormalPlayerTask>();
     private int[] types = Array.Empty<int>();
     private int pending;
+
+    internal static void Initialize()
+    {
+        // NoS appends the cumulative task count after rendering the role name.
+        // The endless queue still needs its real task totals for perk awards.
+        new Harmony("tanuki.bcl.roles.heroTasks").Patch(
+            AccessTools.PropertyGetter(typeof(PlayerModInfo), nameof(PlayerModInfo.HasTaskProgress)),
+            postfix: new HarmonyMethod(typeof(HeroTasks), nameof(HideRoleTaskCount)));
+    }
+
+    private static void HideRoleTaskCount(PlayerModInfo __instance, ref bool __result)
+    {
+        if (__instance.Role is HeroTaskRole) __result = false;
+    }
 
     public void Start(Player player)
     {

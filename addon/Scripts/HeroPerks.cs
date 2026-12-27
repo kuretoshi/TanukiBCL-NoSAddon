@@ -13,11 +13,7 @@ namespace TanukiBCL.Roles;
 
 internal sealed class HeroPerks
 {
-    private static WrapSpriteLoader Icon(string name)
-    {
-        UnityEngine.Sprite? sprite = null;
-        return new WrapSpriteLoader(() => sprite ??= VoiceRoleIcons.Load("RoleIcons/Hero" + name + ".png", 1.46f));
-    }
+    private static WrapSpriteLoader Icon(string name) => VoiceRoleIcons.Cached("RoleIcons/Hero" + name + ".png", 1.46f);
 
     private static readonly WrapSpriteLoader[] icons = {
         Icon("SpeedUp"), Icon("Shield"), Icon("Warp"), Icon("SpeedDown"), Icon("KillStop"),
