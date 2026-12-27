@@ -87,21 +87,23 @@ public static class HeroModeTests
                 check(ready == (i % interval == 0) && !slot.Complete(i, interval, true), "one draw per interval, ignore replays");
                 if (!ready) continue;
                 var old = slot.Held;
-                var next = slot.Draw(random, false, false, false, true);
+                var next = slot.Draw(random, false, false, false, true, false);
                 seen.Add(next);
                 check(next != old && slot.Grant(next, i, true) && !slot.Grant(next, i + 1, true), "replace without stacking");
                 check(!slot.Spend(next, i - 1) && (old == null || !slot.Spend(old.Value, i)), "no stale spends");
             }
         }
-        check(all.Length == 7 && seen.SetEquals(all), "all seven perks can be earned");
+        check(all.Length == 8 && seen.SetEquals(all), "all eight perks can be earned");
+        check((byte)HeroPerk.Laser == 6 && (byte)HeroPerk.Mapping == 7 &&
+            !new HeroPerkSlot().Grant((HeroPerk)8, 1, true), "keep existing perk IDs and reject unknown grants");
         foreach (var perk in all)
         {
             var slot = new HeroPerkSlot();
             check(slot.Complete(1, 1, false) && slot.Grant(perk, 1, false), "one free slot");
             for (int i = 2; i <= 35; i++)
             {
-                var other = slot.Draw(random, true, true, true, false);
-                check(other != perk && other is not (HeroPerk.SpeedUp or HeroPerk.Sonar or HeroPerk.Laser or HeroPerk.Warp),
+                var other = slot.Draw(random, true, true, true, false, true);
+                check(other != perk && other is not (HeroPerk.SpeedUp or HeroPerk.Sonar or HeroPerk.Laser or HeroPerk.Warp or HeroPerk.Mapping),
                     "exclude held, active and unavailable perks");
                 check(!slot.Complete(i, 3, false) && !slot.Grant(other, i, false) && slot.Progress == 0 && slot.Held == perk,
                     "overwrite off never replaces, accumulates or banks grants");
@@ -117,7 +119,17 @@ public static class HeroModeTests
             HeroModeRules.Nearby(random, HeroKind.Super, .9f, false, players) == null, "nearest kill stop and no valid target");
         check(Enumerable.Range(0, 100).Select(_ => HeroModeRules.Nearby(random, HeroKind.Super, 3, false, players))
             .ToHashSet().SetEquals(new byte?[] { 4, 5 }), "random slow chooses only live nearby opponents");
-        Console.WriteLine("PASS Hero Mode: 5000 refills, 1-10 task intervals, seven unique perks, keep/overwrite, targeting and single spends");
+        foreach (var team in new[] { HeroKind.Super, HeroKind.Evil })
+        {
+            var enemy = team == HeroKind.Super ? HeroKind.Evil : HeroKind.Super;
+            check(HeroModeRules.MappedEnemy(team, enemy, false, false) &&
+                !HeroModeRules.MappedEnemy(team, team, false, false) &&
+                !HeroModeRules.MappedEnemy(team, enemy, true, false) &&
+                !HeroModeRules.MappedEnemy(team, enemy, false, true) &&
+                !HeroModeRules.MappedEnemy(team, null, false, false) &&
+                !HeroModeRules.MappedEnemy(null, enemy, false, false), "Mapping reveals only live, connected opponents");
+        }
+        Console.WriteLine("PASS Hero Mode: 5000 refills, 1-10 task intervals, eight unique perks, keep/overwrite, mapping, targeting and single spends");
     }
 
     private static void CheckAttacks(Action<bool, string> check)

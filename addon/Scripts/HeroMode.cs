@@ -11,6 +11,7 @@ using Virial.Attributes;
 using Virial.Configuration;
 using Virial.DI;
 using Virial.Events.Game;
+using Virial.Events.Game.Minimap;
 using Virial.Events.Player;
 using Virial.Events.Role;
 using Virial.Game;
@@ -30,7 +31,7 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
     internal static HeroMode? Current => NebulaAPI.CurrentGame?.GameMode as HeroMode;
     internal static IntegerConfiguration TaskInterval = null!;
     internal static BoolConfiguration Overwrite = null!;
-    internal static IntegerConfiguration BoostSeconds = null!, SlowSeconds = null!, StopSeconds = null!;
+    internal static IntegerConfiguration BoostSeconds = null!, SlowSeconds = null!, StopSeconds = null!, MappingSeconds = null!;
     internal static FloatConfiguration PerkRange = null!;
     internal readonly HeroPerks Perks = new();
     internal readonly HeroSpawn Spawn = new();
@@ -103,13 +104,15 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
             BoostSeconds = config.Configuration("options.tanukiHeroMode.boost", (1, 30), 10);
             SlowSeconds = config.Configuration("options.tanukiHeroMode.slow", (1, 30), 8);
             StopSeconds = config.Configuration("options.tanukiHeroMode.stop", (1, 30), 5);
+            MappingSeconds = config.Configuration("options.tanukiHeroMode.mapping", (1, 30), 10);
             PerkRange = config.Configuration("options.tanukiHeroMode.range", (1f, 10f, .5f), 3f);
             config.Holder("options.tanukiHeroMode", new[] { ConfigurationTab.Settings }, new[] { definition })
                 .AppendConfiguration(SoloTestLobby.Option(definition, "options.tanukiHeroMode.dummies"))
                 .AppendConfiguration(superCooldown).AppendConfiguration(evilCooldown)
                 .AppendConfiguration(TaskInterval).AppendConfiguration(Overwrite)
                 .AppendConfiguration(BoostSeconds).AppendConfiguration(SlowSeconds)
-                .AppendConfiguration(StopSeconds).AppendConfiguration(PerkRange).AddTags(AddonRoleTag.Tag);
+                .AppendConfiguration(StopSeconds).AppendConfiguration(MappingSeconds)
+                .AppendConfiguration(PerkRange).AddTags(AddonRoleTag.Tag);
             superWin = preprocessor.CreateEnd("tanukiSuperHero", ((DefinedRole)SuperHero.MyRole).Color);
             evilWin = preprocessor.CreateEnd("tanukiEvilHero", ((DefinedRole)EvilHero.MyRole).Color);
             draw = preprocessor.CreateEnd("tanukiHeroDraw", Virial.Color.White);
@@ -138,11 +141,14 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
         if (started && !ev.Player.IsDead) ev.AppendText(Perks.Status(ev.Player.PlayerId));
     }
 
+    private void OnMapOpen(AbstractMapOpenEvent ev) => Perks.Mapping.TaskMapOpen = ev is MapOpenNormalEvent;
+    private void OnMapClose(MapCloseEvent ev) => Perks.Mapping.TaskMapOpen = false;
+
     private void UpdatePerks(GameUpdateEvent ev)
     {
         if (!started) return;
         tasks.Update(ev.Game.LocalPlayer);
-        Perks.Update(ev.Game.LocalPlayer);
+        Perks.Update(ev.Game);
     }
 
     // Hide only the tracker (not its sibling task list) after NoS applies

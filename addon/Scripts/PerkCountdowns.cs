@@ -10,7 +10,7 @@ namespace TanukiBCL.Roles;
 internal sealed class PerkCountdowns
 {
     private GameObject? root;
-    private readonly Indicator?[] rows = new Indicator?[5];
+    private readonly Indicator?[] rows = new Indicator?[6];
     private int visible;
 
     internal void Update(int ok, (NGReward kind, int seconds) task, bool paused, (NGReward kind, int seconds) ship)
@@ -24,9 +24,9 @@ internal sealed class PerkCountdowns
         Finish(index);
     }
 
-    internal void UpdateHero(int boost, int slow, int stop, int sonar, int laser)
+    internal void UpdateHero(int boost, int slow, int stop, int sonar, int laser, int mapping)
     {
-        if (boost <= 0 && slow <= 0 && stop <= 0 && sonar <= 0 && laser <= 0) { Close(); return; }
+        if (boost <= 0 && slow <= 0 && stop <= 0 && sonar <= 0 && laser <= 0 && mapping <= 0) { Close(); return; }
         if (!Prepare()) return;
         int index = 0;
         if (boost > 0) Show(index++, HeroPerks.SpriteFor(HeroPerk.SpeedUp), boost);
@@ -34,6 +34,7 @@ internal sealed class PerkCountdowns
         if (stop > 0) Show(index++, HeroPerks.SpriteFor(HeroPerk.KillStop), stop);
         if (sonar > 0) Show(index++, HeroPerks.SpriteFor(HeroPerk.Sonar), sonar);
         if (laser > 0) Show(index++, HeroPerks.SpriteFor(HeroPerk.Laser), laser);
+        if (mapping > 0) Show(index++, HeroPerks.SpriteFor(HeroPerk.Mapping), mapping);
         Finish(index);
     }
 

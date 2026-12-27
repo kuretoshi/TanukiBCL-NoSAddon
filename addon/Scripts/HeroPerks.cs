@@ -17,7 +17,7 @@ internal sealed class HeroPerks
 
     private static readonly WrapSpriteLoader[] icons = {
         Icon("SpeedUp"), Icon("Shield"), Icon("Warp"), Icon("SpeedDown"), Icon("KillStop"),
-        Icon("Sonar"), Icon("Laser")
+        Icon("Sonar"), Icon("Laser"), Icon("Mapping")
     };
     internal static UnityEngine.Sprite SpriteFor(HeroPerk perk) => icons[(int)perk].GetSprite();
     internal static readonly PerkDefinition[] Definitions = {
@@ -27,13 +27,14 @@ internal sealed class HeroPerks
         new("tanukiHeroSpeedDown", null, icons[3], new UnityEngine.Color32(255, 169, 63, 255), null),
         new("tanukiHeroKillStop", null, icons[4], new UnityEngine.Color32(255, 74, 97, 255), null),
         new("tanukiHeroSonar", null, icons[5], new UnityEngine.Color32(95, 230, 170, 255), null),
-        new("tanukiHeroLaser", null, icons[6], new UnityEngine.Color32(255, 90, 51, 255), null)
+        new("tanukiHeroLaser", null, icons[6], new UnityEngine.Color32(255, 90, 51, 255), null),
+        new("tanukiHeroMapping", null, icons[7], new UnityEngine.Color32(255, 211, 80, 255), null)
     };
 
     private sealed class State
     {
         internal readonly HeroPerkSlot Slot = new();
-        internal double Boost, Slow, Stop;
+        internal double Boost, Slow, Stop, Mapping;
     }
     private readonly Dictionary<byte, State> states = new();
     private State For(byte id)
@@ -46,6 +47,7 @@ internal sealed class HeroPerks
     private SimpleLifespan? lease;
     private PerkInstance? button;
     private readonly PerkCountdowns timers = new();
+    internal readonly HeroMapping Mapping = new();
     private bool? enabled;
     private double refreshTarget;
     private bool hasTarget;
@@ -73,7 +75,7 @@ internal sealed class HeroPerks
         if (!state.Slot.Complete(done, HeroMode.TaskInterval, HeroMode.Overwrite) || !AmongUsClient.Instance.AmHost) return;
         var hero = player.Role.GetAbility<HeroAbility>();
         var perk = state.Slot.Draw(Random.Shared, hero?.PerkSonar?.Scanning == true, hero?.PerkLaser?.Busy == true,
-            state.Boost > Now, HeroMode.Current!.Spawn.CanWarp);
+            state.Boost > Now, HeroMode.Current!.Spawn.CanWarp, state.Mapping > Now);
         GrantRpc.Invoke((player, (byte)perk, done));
     }
 
@@ -120,6 +122,7 @@ internal sealed class HeroPerks
             HeroPerk.SpeedUp => hero.Transformed && state.Boost <= Now,
             HeroPerk.Shield => false,
             HeroPerk.Sonar => hero.PerkSonar?.Scanning == false,
+            HeroPerk.Mapping => state.Mapping <= Now,
             HeroPerk.Warp => !owner.IsTeleporting && HeroMode.Current!.Spawn.CanWarp,
             _ => true
         };
@@ -184,6 +187,9 @@ internal sealed class HeroPerks
             case HeroPerk.Laser:
                 owner.Role.GetAbility<HeroAbility>()?.PerkLaser?.StartPerk(token);
                 break;
+            case HeroPerk.Mapping:
+                For(owner.PlayerId).Mapping = Now + (int)HeroMode.MappingSeconds;
+                break;
             // NoS displays the automatic shield through KillResult.ObviousGuard.
         }
     }
@@ -195,9 +201,10 @@ internal sealed class HeroPerks
         state.Boost = 0;
     }
 
-    internal void Update(Player player)
+    internal void Update(Game game)
     {
-        if (player.IsDead || player.IsDisconnected) { ReleaseButton(); timers.Close(); return; }
+        var player = game.LocalPlayer;
+        if (player.IsDead || player.IsDisconnected) { ReleaseButton(); timers.Close(); Mapping.Close(); return; }
         var state = For(player.PlayerId);
         var hero = player.Role.GetAbility<HeroAbility>();
         if (button != null && state.Slot.Held is HeroPerk kind)
@@ -217,8 +224,10 @@ internal sealed class HeroPerks
                 button.SetDisplayColor(active ? UnityEngine.Color.white : UnityEngine.Color.gray);
             }
         }
+        int mapping = Remaining(state.Mapping);
+        Mapping.Update(game, mapping > 0);
         timers.UpdateHero(Remaining(state.Boost), Remaining(state.Slow), Remaining(state.Stop),
-            hero?.PerkSonar?.SecondsLeft ?? 0, hero?.PerkLaser?.SecondsLeft ?? 0);
+            hero?.PerkSonar?.SecondsLeft ?? 0, hero?.PerkLaser?.SecondsLeft ?? 0, mapping);
     }
 
     private void ReleaseButton()
@@ -234,6 +243,7 @@ internal sealed class HeroPerks
     {
         ReleaseButton();
         timers.Close();
+        Mapping.Close();
         states.Clear();
     }
 }

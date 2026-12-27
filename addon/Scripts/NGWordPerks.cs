@@ -92,7 +92,7 @@ internal sealed class NGWordPerks
             gui.GetAttribute(Virial.Text.AttributeAsset.DocumentTitle), "tanuki.heroMode.perksTitle")));
         section.Append(new MetaWidgetOld.VerticalMargin(0.1f));
         section.Append(HeroPerks.Definitions, perk => new MetaWidgetOld.WrappedWidget(
-            perk.GetPerkImageWidget(true, overlay: () => perk.GetPerkWidget())), 7, -1, 0, 0.7f);
+            perk.GetPerkImageWidget(true, overlay: () => perk.GetPerkWidget())), 8, -1, 0, 0.7f);
 
         // Match the translated heading by key, independent of language and column count.
         // Older versions of NoS have no help columns, so the perks go at the end.

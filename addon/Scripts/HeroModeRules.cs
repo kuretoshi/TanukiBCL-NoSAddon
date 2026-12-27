@@ -52,9 +52,12 @@ internal static class HeroModeRules
     }
 
     public static bool Opponents(HeroKind? a, HeroKind? b) => a.HasValue && b.HasValue && a != b;
+
+    public static bool MappedEnemy(HeroKind? viewer, HeroKind? target, bool dead, bool disconnected) =>
+        !dead && !disconnected && Opponents(viewer, target);
 }
 
-internal enum HeroPerk : byte { SpeedUp, Shield, Warp, SpeedDown, KillStop, Sonar, Laser }
+internal enum HeroPerk : byte { SpeedUp, Shield, Warp, SpeedDown, KillStop, Sonar, Laser, Mapping }
 
 internal sealed class HeroPerkSlot
 {
@@ -73,14 +76,15 @@ internal sealed class HeroPerkSlot
         return true;
     }
 
-    public HeroPerk Draw(Random random, bool sonarActive, bool laserActive, bool boosted, bool canWarp)
+    public HeroPerk Draw(Random random, bool sonarActive, bool laserActive, bool boosted, bool canWarp, bool mappingActive)
     {
         HeroPerk choice = default;
         int count = 0;
-        for (var p = HeroPerk.SpeedUp; p <= HeroPerk.Laser; ++p)
+        for (var p = HeroPerk.SpeedUp; p <= HeroPerk.Mapping; ++p)
         {
             if (p == Held || (p == HeroPerk.Sonar && sonarActive) || (p == HeroPerk.Laser && laserActive) ||
-                (p == HeroPerk.SpeedUp && boosted) || (p == HeroPerk.Warp && !canWarp)) continue;
+                (p == HeroPerk.SpeedUp && boosted) || (p == HeroPerk.Warp && !canWarp) ||
+                (p == HeroPerk.Mapping && mappingActive)) continue;
             if (random.Next(++count) == 0) choice = p;
         }
         return choice;
@@ -88,7 +92,7 @@ internal sealed class HeroPerkSlot
 
     public bool Grant(HeroPerk perk, int token, bool overwrite)
     {
-        if (token <= Token || perk > HeroPerk.Laser || Held == perk || (Held.HasValue && !overwrite)) return false;
+        if (token <= Token || perk > HeroPerk.Mapping || Held == perk || (Held.HasValue && !overwrite)) return false;
         Held = perk;
         Token = token;
         Progress = 0;
