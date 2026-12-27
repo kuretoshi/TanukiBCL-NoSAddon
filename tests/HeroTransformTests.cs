@@ -38,8 +38,9 @@ public static class HeroTransformTests
             check(HeroTransformState.BlocksKill(kind, true, false, kind), kind + " does not lose its guard against the same hero role");
             check(!HeroTransformState.BlocksKill(kind, true, true, null), kind + " cannot block its own suicide");
         }
-        check(HeroTransformState.BlocksSabotage(HeroKind.Evil, false), "Evil Hero always blocks Impostor sabotage in normal mode");
+        check(!HeroTransformState.BlocksSabotage(HeroKind.Evil, false), "Evil Hero keeps the Impostor map and sabotage in normal mode");
         check(!HeroTransformState.BlocksSabotage(HeroKind.Super, false), "Super Hero keeps normal Crewmate permissions");
+        check(!HeroTransformState.BlocksSabotage(null, true), "The map override ignores players without a hero role");
         check(HeroTransformState.Misfires(HeroKind.Super, true), "Super Hero dies from targeting a crewmate");
         check(!HeroTransformState.Misfires(HeroKind.Super, false), "Super Hero can kill impostors and neutrals");
         check(!HeroTransformState.Misfires(HeroKind.Evil, true), "Evil Hero can kill crewmates without misfire");

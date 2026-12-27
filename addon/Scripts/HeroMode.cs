@@ -74,8 +74,7 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
     {
         if (__0.Mode != MapOptions.Modes.Sabotage ||
             NebulaAPI.CurrentGame is not { LocalPlayer: { } local } game ||
-            KindOf(local) is not HeroKind kind ||
-            !HeroTransformState.BlocksSabotage(kind, game.GameMode is HeroMode)) return;
+            !HeroTransformState.BlocksSabotage(KindOf(local), game.GameMode is HeroMode)) return;
 
         __0 = new MapOptions { Mode = MapOptions.Modes.Normal };
     }
