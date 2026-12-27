@@ -7,6 +7,15 @@ internal static class NGWordModeTests
         check(NGWordModeRules.TaskCount(10, 4) == 4 && NGWordModeRules.TaskCount(0, 6) == 1 &&
               NGWordModeRules.TaskCount(3, 6) == 3, "respect the map's distinct long tasks and positive quota");
         var race = new NGWordProgress();
+        var solo = new NGWordProgress();
+        solo.SetDummyTasks(1, 3);
+        solo.SetDummyTasks(2, 3);
+        solo.AddTask(1, 0);
+        check(solo.Total(1, 0) == 4 && solo.Total(2, 0) == 3 && !solo.Finisher.HasValue,
+            "dummies retain their own quotas without local task reports");
+        check(NGWordModeRules.Target(new Random(7), 0, true, new (byte, int, bool, bool)[] {
+            (0, 1, false, false), (1, solo.Total(1, 0), false, false), (2, solo.Total(2, 0), false, false)
+        }) == 2, "target the dummy with fewer remaining tasks");
         check(!race.Complete(0, 0, 0, false, false, false) && !race.Finisher.HasValue, "setup cannot win");
         check(!race.Complete(1, 1, 1, false, true, false) && !race.Complete(1, 1, 1, false, false, true) &&
               !race.Complete(1, 1, 1, true, false, false), "no rewards or wins for ghosts, leavers or virtual progress");
@@ -17,18 +26,105 @@ internal static class NGWordModeTests
               race.Finisher == 3, "the first finisher alone wins");
         check(new NGWordProgress().Complete(0, 1, 1, false, false, false), "a new game starts clean");
 
+        var extra = new NGWordProgress();
+        extra.Complete(4, 3, 4, false, false, false);
+        extra.AddTask(4, 4);
+        extra.AddTask(4, 4);
+        check(extra.Total(4, 4) == 6 && extra.Total(4, 6) == 6 && extra.Total(2, 4) == 4,
+            "two extra tasks before quota sync increase only the selected player's quota");
+        check(extra.Complete(4, 4, 4, false, false, false) && extra.Finisher == null,
+            "reaching the old quota cannot win before sync");
+        check(!extra.Complete(4, 5, 6, false, false, false, true) &&
+            !extra.Complete(4, 5, 6, false, false, false) && extra.Complete(4, 6, 6, false, false, false) &&
+            extra.Finisher == 4, "no delayed perk after comms repair, next task counts normally");
+        var jam = new NGWordProgress();
+        check(!jam.Complete(1, 1, 1, false, false, false, true) && jam.Finisher == 1,
+            "a final task during comms wins without a perk");
+
         var random = new Random(20261227);
-        var rewards = Enumerable.Range(0, 300).Select(_ => NGWordModeRules.Draw(random, true)).ToHashSet();
-        check(rewards.SetEquals(new[] { NGReward.Shuffle, NGReward.Hint, NGReward.Meeting, NGReward.Discard }),
-            "all four mode rewards can be drawn");
-        var afterReveal = Enumerable.Range(0, 300).Select(_ => NGWordModeRules.Draw(random, false)).ToHashSet();
-        check(afterReveal.SetEquals(new[] { NGReward.Shuffle, NGReward.Meeting, NGReward.Discard }),
-            "all three buttons remain available after revealing the word");
+        var buttons = NGWordModeRules.Buttons(true, true, true, true);
+        var rewards = Enumerable.Range(0, 500).Select(_ => NGWordModeRules.Draw(random, buttons, true)).ToHashSet();
+        check(rewards.Count == 10 && rewards.SetEquals(Enum.GetValues<NGReward>()), "all ten perks can be drawn");
+        var afterReveal = Enumerable.Range(0, 500).Select(_ => NGWordModeRules.Draw(random, buttons, false)).ToHashSet();
+        check(afterReveal.Count == 9 && !afterReveal.Contains(NGReward.Hint), "only the exhausted hint is removed");
+        for (int mask = 0; mask < 16; mask++)
+        {
+            var pool = NGWordModeRules.Buttons((mask & 1) != 0, (mask & 2) != 0, (mask & 4) != 0, (mask & 8) != 0);
+            check(pool.Distinct().Count() == pool.Length && pool.Contains(NGReward.AddTask) && pool.Contains(NGReward.Radio) &&
+                pool.Contains(NGReward.Reactor) == ((mask & 1) != 0) && pool.Contains(NGReward.Comms) == ((mask & 2) != 0) &&
+                pool.Contains(NGReward.Oxygen) == ((mask & 4) != 0) && pool.Contains(NGReward.Burger) == ((mask & 8) != 0),
+                "map capabilities filter unavailable perks without weighting any option twice");
+        }
+        var rivals = new (byte, int, bool, bool)[] {
+            (0, 1, false, false), (1, 1, true, false), (2, 1, false, true), (3, 0, false, false),
+            (4, 3, false, false), (5, 2, false, false), (6, 2, false, false)
+        };
+        check(NGWordModeRules.Target(random, 0, true, rivals.Take(4)) == null, "no eligible rival");
+        var leaders = Enumerable.Range(0, 200).Select(_ => NGWordModeRules.Target(random, 0, true, rivals)).ToHashSet();
+        var customers = Enumerable.Range(0, 200).Select(_ => NGWordModeRules.Target(random, 0, false, rivals)).ToHashSet();
+        check(leaders.SetEquals(new byte?[] { 5, 6 }), "only tied rivals with the fewest tasks get extra work");
+        check(customers.SetEquals(new byte?[] { 4, 5, 6 }), "burger and radio ignore rank and exclude self and ineligible rivals");
+        var timer = new NGTaskTimer();
+        timer.Start(NGReward.Burger, 30);
+        timer.Tick(50, true);
+        timer.Tick(25, false);
+        check(timer.Remaining == 5 && timer.Active, "meetings do not shorten burger time");
+        timer.Start(NGReward.Burger, 30);
+        timer.Tick(30.5f, false);
+        check(!timer.Active && timer.Remaining == 0, "reapplying refreshes burger time without stacking");
+        timer.Start(NGReward.Burger, 30);
+        timer.Start(NGReward.Radio, 60);
+        timer.Tick(45, true);
+        check(timer.Active && timer.Kind == NGReward.Radio && timer.Remaining == 60, "radio supersedes burger and pauses in meetings");
+        timer.Tick(60, false);
+        check(!timer.Active, "radio expires during task play");
+        timer.Start(NGReward.Radio, 60); timer.Stop();
+        check(!timer.Active, "radio effect can end early");
+        CheckRadio(check);
+
+        var sabotages = new[] { NGReward.Reactor, NGReward.Oxygen, NGReward.Comms };
+        foreach (var kind in sabotages)
+        {
+            var round = new NGSabotageRound();
+            check(round.CanReserve(false) && !round.CanReserve(true), "an existing ship emergency also blocks all sabotage perks");
+            check(round.Reserve(4, kind, 1, true), "first meeting request takes the shared slot");
+            check(round.Observe(false, 0) == null && round.Queued, "a queued sabotage cannot win before it starts");
+            foreach (var other in sabotages)
+                check(!round.CanReserve(false) && !round.Reserve(5, other, 2, true) && round.Owner == 4 && round.Kind == kind,
+                    $"a queued {kind} excludes {other} while the ship is still idle");
+            round.Started();
+            check(round.Observe(true, 5) == null && round.Kind == kind, "the active countdown is not a win");
+            foreach (var other in sabotages)
+            {
+                var waiting = new NGPerkSlots();
+                waiting.Grant(5, other, 2);
+                if (round.Reserve(5, other, 2, false)) waiting.Spend(5, other, 2);
+                check(waiting.Next(5, other) == 2 && !round.CanReserve(false) && !round.CanReserve(true) &&
+                    round.Owner == 4 && round.Kind == kind, $"an active {kind} blocks {other} without consuming it");
+            }
+            check(round.Observe(false, 10000) == null && round.Kind == null && round.Observe(false, -1) == null,
+                "repairs remove the old caller and prevent stale wins");
+            check(round.CanReserve(false) && round.Reserve(7, kind, 3, false), "all sabotage perks are unlocked after repair");
+            round.Release(4, 1);
+            round.Release(7, 1);
+            check(!round.CanReserve(false) && round.Owner == 7 && round.Task == 3, "stale repair cannot release another round");
+            check(round.Observe(true, 0) == (kind == NGReward.Comms ? null : (byte?)7) &&
+                round.Observe(false, -1) == null, "critical expiry belongs to exactly the latest caller and comms cannot win");
+            var client = new NGSabotageRound();
+            client.Reserve(4, kind, 1, true);
+            client.Started();
+            check(!client.CanReserve(false), "client stays locked while waiting for native system updates");
+            client.Release(4, 1);
+            check(client.CanReserve(false) && !client.CanReserve(true), "unlock requires host confirmation and an idle ship");
+        }
         foreach (var reward in rewards)
         {
             check(NGWordModeRules.CanUse(reward, false, false) == (reward != NGReward.Hint), "hints have no manual action");
-            check(NGWordModeRules.CanUse(reward, true, true) == (reward is NGReward.Shuffle or NGReward.Discard),
-                "shuffle and discard have buttons during discussion and voting");
+            check(NGWordModeRules.CanUse(reward, true, true) == (reward is not (NGReward.Hint or NGReward.Meeting)),
+                "all manual perks except forced meeting work in meetings");
+            var testSlot = new NGPerkSlots();
+            check(testSlot.Grant(2, reward, 1) && testSlot.Spend(2, reward, 1) == (reward != NGReward.Hint) &&
+                !testSlot.Spend(2, reward, 1), "each perk is granted and applied once");
             check(!NGWordModeRules.CanUse(reward, true, false), "block actions during meeting transitions and results");
             check(NGWordModeRules.CanDiscard(reward) == (reward != NGReward.Hint),
                 "discard clears every button including itself and preserves applied hints");
@@ -51,7 +147,7 @@ internal static class NGWordModeTests
             assignment.RevealHint(1);
             for (byte id = 0; id < 24; ++id)
             {
-                var kind = id == 0 ? NGReward.Discard : id % 2 == 0 ? NGReward.Meeting : NGReward.Shuffle;
+                var kind = id == 0 ? NGReward.Discard : buttons[id % buttons.Length];
                 room.Grant(id, kind, 2);
                 room.Grant(id, kind, 3);
             }
@@ -137,6 +233,70 @@ internal static class NGWordModeTests
         var wiped = new NGWordSurvivors();
         wiped.Count(1, true, false, true); wiped.Count(4, true, false, true);
         check(wiped.Draw && !wiped.Winner.HasValue, "simultaneous wipe is a draw");
-        Console.WriteLine("PASS NG Word Game: task race, reward replacement, discard, meeting actions, progressive hints, shuffle resets, 2–24 player redeals and last survivor");
+        var practice = new NGWordSurvivors();
+        practice.Count(1, false, false, false, true);
+        var oneOpponent = practice;
+        oneOpponent.Count(0, true, false, true);
+        check(oneOpponent.Winner == 1 && !oneOpponent.Draw, "a sole surviving dummy still wins normally");
+        practice.Count(2, false, false, false, true);
+        var playing = practice;
+        playing.Count(0, false, false, false);
+        check(!playing.Draw && !playing.Winner.HasValue, "the host can play against silent dummies");
+        practice.Count(0, true, false, true);
+        check(practice.Draw && !practice.Winner.HasValue, "do not strand a dead host with multiple silent dummies");
+        Console.WriteLine("PASS NG Word Game: 10 perks, map pools, extra tasks, burger and radio timers, sabotage wins, comms, meetings, hints, 2–24 player redeals and last survivor");
+    }
+
+    private static void CheckRadio(Action<bool, string> check)
+    {
+        var random = new Random(704);
+        for (int count = 10; count <= 20; count++)
+        {
+            var task = new NGRadioProgress(count, random);
+            var seen = new HashSet<string>();
+            int request = 100;
+            while (!task.Finished)
+            {
+                int index = task.Completed;
+                int start = index / 5 * 5;
+                check(task.PageStart == start && task.Count == count && task.Label(5) == null &&
+                    task.Label(index % 5) == NGRadioProgress.Catalog[task.Current].Display, "read only the active word on its page");
+                if (index == start)
+                {
+                    for (int row = 0; row < 5; row++)
+                    {
+                        var word = task.Label(row);
+                        check(start + row < count ? word != null && seen.Add(word) : word == null,
+                            "no repeats between pages or padding on partial pages");
+                    }
+                }
+                int before = task.Current;
+                check(task.Begin(++request) && !task.Accept(request + 1), "unrelated recognition rejected");
+                task.Pause();
+                check(!task.Accept(request) && !task.Begin(request) && task.Current == before && task.Completed == index,
+                    "closing or pausing retains the word and invalidates late recognition");
+                check(task.Begin(++request) && task.Accept(request) && !task.Accept(request) &&
+                    task.Completed == index + 1 && task.Finished == (index + 1 == count), "one count per distinct recognized word");
+            }
+            check(seen.Count == count && task.Current == -1 && !task.Begin(++request), "word quota completes once");
+        }
+        var a = new NGRadioProgress(10, random);
+        var b = new NGRadioProgress(10, random);
+        a.Begin(1); a.Accept(1);
+        check(a.Completed == 1 && b.Completed == 0, "long tasks have independent speech progress");
+        var jobs = new NGRadioRequests();
+        jobs.Receive(1, 100, 2, 0);
+        jobs.Receive(1, 100, 2, 4);
+        jobs.Receive(2, 100, 5, 5);
+        check(jobs.TryGet(1, 10, out var key, out var prompt) && key == 100 && prompt == 2, "owner refresh extends recognition");
+        jobs.Receive(1, 100, -1, 10);
+        jobs.Receive(1, 100, 2, 10);
+        check(!jobs.TryGet(1, 10, out _, out _) && jobs.TryGet(2, 10, out _, out _), "closed prompts stay closed per player");
+        jobs.Receive(1, 101, 4, 11);
+        jobs.Receive(1, 100, -1, 12);
+        jobs.Receive(1, 101, 3, 12);
+        check(jobs.TryGet(1, 13, out key, out prompt) && key == 101 && prompt == 4 &&
+            !jobs.TryGet(1, 19, out _, out _), "late packets cannot replace the current word or extend expired input");
+        Console.WriteLine("PASS Radio Operator: all word counts 10–20, five-word paging, partial pages, resume, duplicate and stale results");
     }
 }

@@ -10,6 +10,7 @@
   <ItemGroup><Compile Include="../addon/Scripts/HeroTransformPhrase.cs" Link="HeroTransformPhrase.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../addon/Scripts/NGWordFiles.cs" Link="NGWordFiles.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../addon/Scripts/NGWordModeRules.cs" Link="NGWordModeRules.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../addon/Scripts/NGWordRadioRules.cs" Link="NGWordRadioRules.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../addon/Scripts/NGWordList.cs" Link="NGWordList.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../addon/Scripts/HeroTransformBroadcast.cs" Link="HeroTransformBroadcast.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../addon/Scripts/HeroTransformState.cs" Link="HeroTransformState.cs" /></ItemGroup>

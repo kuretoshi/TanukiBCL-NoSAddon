@@ -1,6 +1,7 @@
 "gamemode.tanukiHero" : "ヒーローモード"
 "options.tanukiHeroMode" : "ヒーローモード"
 "options.tanukiHeroMode.detail" : "ヒーローモードの設定です"
+"options.tanukiHeroMode.dummies" : "1人テスト用のダミー人数（0で無効）"
 "options.tanukiHeroMode.superCooldown" : "スーパーヒーローの変身クールタイム"
 "options.tanukiHeroMode.evilCooldown" : "イーヴィルヒーローの変身クールタイム"
 "tanuki.heroMode.intro" : "声で変身し、相手陣営を全滅させよう！"

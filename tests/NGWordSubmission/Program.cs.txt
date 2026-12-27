@@ -22,6 +22,17 @@ for (int seed = 0; seed < 100; seed++)
         Check(limited.Values.Select(e => e.Display).Distinct().Count() == limited.Count, "Limited assignment uses each word at most once");
     }
 }
+for (int bots = 1; bots <= 23; bots++)
+{
+    var ids = Enumerable.Range(1, bots).Select(i => (byte)i).ToArray();
+    var solo = new NGWordSubmissionRound(ids.Prepend((byte)0));
+    solo.FillDummies(ids.Append((byte)250), NGWordList.Parse("水族館|すいぞくかん"), new Random(bots));
+    Check(solo.Confirmed == bots && !solo.HasSubmitted(0), "Only participating bots confirm automatically");
+    Check(solo.Submit(0, "ホスト") && solo.Confirmed == solo.Count, "Human completes solo submission");
+    var result = solo.Allocate(new Random(bots))!;
+    Check(result[0].Display == "水族館" && result[0].Words.Length == 2 && result.Count == bots + 1,
+        "Solo host receives a bot word with its readings");
+}
 var disconnected = new NGWordSubmissionRound(new byte[] { 0, 1, 2 });
 disconnected.Submit(0, "zero"); disconnected.Submit(1, "one");
 disconnected.Retain(new byte[] { 0, 1 });

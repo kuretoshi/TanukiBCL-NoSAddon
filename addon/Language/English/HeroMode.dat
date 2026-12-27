@@ -1,6 +1,7 @@
 "gamemode.tanukiHero" : "Hero Mode"
 "options.tanukiHeroMode" : "Hero Mode"
 "options.tanukiHeroMode.detail" : "Hero Mode settings."
+"options.tanukiHeroMode.dummies" : "Dummies for solo testing (0 to disable)"
 "options.tanukiHeroMode.superCooldown" : "Super Hero transformation cooldown"
 "options.tanukiHeroMode.evilCooldown" : "Evil Hero transformation cooldown"
 "tanuki.heroMode.intro" : "Use your voice to transform and eliminate the other team!"

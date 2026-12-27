@@ -4,19 +4,48 @@ using System.Globalization;
 
 namespace TanukiBCL.Roles;
 
-internal enum NGReward : byte { Shuffle, Hint, Meeting, Discard }
+internal enum NGReward : byte { Shuffle, Hint, Meeting, Discard, AddTask, Reactor, Comms, Oxygen, Burger, Radio }
 
 internal static class NGWordModeRules
 {
     // Never set a quota higher than the map's supply of distinct long tasks.
     public static int TaskCount(int requested, int available) => Math.Min(Math.Max(1, requested), available);
 
-    private static readonly NGReward[] Buttons = { NGReward.Shuffle, NGReward.Meeting, NGReward.Discard };
+    public static bool IsSabotage(NGReward kind) => kind is NGReward.Reactor or NGReward.Comms or NGReward.Oxygen;
 
-    public static NGReward Draw(Random random, bool canHint)
+    public static NGReward[] Buttons(bool reactor, bool comms, bool oxygen, bool burger)
     {
-        int index = random.Next(Buttons.Length + (canHint ? 1 : 0));
-        return index == Buttons.Length ? NGReward.Hint : Buttons[index];
+        var pool = new List<NGReward> { NGReward.Shuffle, NGReward.Meeting, NGReward.Discard, NGReward.AddTask };
+        if (reactor) pool.Add(NGReward.Reactor);
+        if (comms) pool.Add(NGReward.Comms);
+        if (oxygen) pool.Add(NGReward.Oxygen);
+        if (burger) pool.Add(NGReward.Burger);
+        pool.Add(NGReward.Radio);
+        return pool.ToArray();
+    }
+
+    public static NGReward Draw(Random random, NGReward[] buttons, bool canHint)
+    {
+        int index = random.Next(buttons.Length + (canHint ? 1 : 0));
+        return index == buttons.Length ? NGReward.Hint : buttons[index];
+    }
+
+    // Reservoir sampling gives every tied leader (or every rival for task changes)
+    // the same probability, independent of the order of the player list.
+    public static byte? Target(Random random, byte caller, bool fewestTasks,
+        IEnumerable<(byte id, int remaining, bool dead, bool disconnected)> players)
+    {
+        byte? selected = null;
+        int minimum = int.MaxValue, count = 0;
+        foreach (var p in players)
+        {
+            if (p.id == caller || p.dead || p.disconnected || p.remaining <= 0) continue;
+            int priority = fewestTasks ? p.remaining : 0;
+            if (priority > minimum) continue;
+            if (priority < minimum) { minimum = priority; count = 0; }
+            if (random.Next(++count) == 0) selected = p.id;
+        }
+        return selected;
     }
 
     // Hints have already taken effect. Only a shuffle can hide those letters.
@@ -26,7 +55,7 @@ internal static class NGWordModeRules
         CanDiscard(held) && held != incoming;
 
     public static bool CanUse(NGReward kind, bool inMeeting, bool discussingOrVoting) =>
-        kind != NGReward.Hint && (!inMeeting || (discussingOrVoting && kind != NGReward.Meeting));
+        kind <= NGReward.Radio && kind != NGReward.Hint && (!inMeeting || (discussingOrVoting && kind != NGReward.Meeting));
 
     // Rotate the words around a randomly ordered circle. Only the player IDs
     // travel over the wire. Even in a two-player game nobody keeps their slot.
@@ -110,34 +139,107 @@ internal sealed class NGRewardCharges
 internal sealed class NGWordProgress
 {
     private readonly Dictionary<byte, int> completed = new();
+    private readonly Dictionary<byte, int> required = new();
     public byte? Finisher { get; private set; }
+    public void SetDummyTasks(byte id, int count) => required[id] = count;
 
-    public bool Complete(byte id, int done, int total, bool virtualTask, bool dead, bool disconnected)
+    // The host can see a completion before the target's task count sync arrives.
+    public int Total(byte id, int reported) => Math.Max(reported, required.GetValueOrDefault(id));
+    public void AddTask(byte id, int reported) => required[id] = Total(id, reported) + 1;
+
+    // Returns whether the completion grants a perk. Jammed completions still
+    // count in the race and cannot be replayed after comms are repaired.
+    public bool Complete(byte id, int done, int total, bool virtualTask, bool dead, bool disconnected, bool jammed = false)
     {
+        total = Total(id, total);
         if (Finisher.HasValue || virtualTask || dead || disconnected || done <= 0 || done > total ||
             done <= completed.GetValueOrDefault(id)) return false;
         completed[id] = done;
         if (done == total) Finisher = id;
-        return true;
+        return !jammed;
+    }
+}
+
+internal sealed class NGTaskTimer
+{
+    public float Remaining { get; private set; }
+    public bool Active => Remaining > 0f;
+    public NGReward Kind { get; private set; }
+    public void Start(NGReward kind, int seconds)
+    {
+        Kind = kind;
+        Remaining = seconds;
+    }
+    public void Stop() => Remaining = 0f;
+    public void Tick(float seconds, bool paused)
+    {
+        if (!paused) Remaining = Math.Max(0f, Remaining - seconds);
     }
 }
 
 internal struct NGWordSurvivors
 {
-    private int alive, eliminated;
+    private int alive, eliminated, livingDummies;
     private bool otherDeath;
     private byte survivor;
 
-    public void Count(byte id, bool dead, bool disconnected, bool ngDeath)
+    public void Count(byte id, bool dead, bool disconnected, bool ngDeath, bool dummy = false)
     {
         if (disconnected) return;
-        if (!dead) { alive++; survivor = id; }
+        if (!dead)
+        {
+            alive++;
+            if (dummy) livingDummies++;
+            survivor = id;
+        }
         else if (ngDeath) eliminated++;
         else otherDeath = true;
     }
 
-    public bool Draw => alive == 0;
+    // Several silent dummies left alone cannot finish tasks or say an NG word.
+    public bool Draw => alive == 0 || (alive > 1 && alive == livingDummies && eliminated > 0);
     public byte? Winner => alive == 1 && eliminated > 0 && !otherDeath ? survivor : null;
+}
+
+// A meeting reservation and a running sabotage share one slot. Only a real
+// countdown reaching zero can win. A repaired system releases its caller.
+internal sealed class NGSabotageRound
+{
+    public NGReward? Kind { get; private set; }
+    public byte Owner { get; private set; }
+    public int Task { get; private set; }
+    public bool Queued { get; private set; }
+
+    public bool CanReserve(bool anyActive) => !anyActive && Kind == null;
+
+    public bool Reserve(byte owner, NGReward kind, int task, bool queued)
+    {
+        if (Kind != null || task <= 0 || !NGWordModeRules.IsSabotage(kind)) return false;
+        Owner = owner;
+        Task = task;
+        Kind = kind;
+        Queued = queued;
+        return true;
+    }
+
+    public void Release(byte owner, int task)
+    {
+        // A late repair notice must never unlock the next sabotage.
+        if (owner != Owner || task != Task) return;
+        Kind = null;
+        Queued = false;
+    }
+
+    public void Started() => Queued = false;
+
+    public byte? Observe(bool active, float countdown)
+    {
+        if (Kind == null || Queued) return null;
+        bool timeout = Kind is NGReward.Reactor or NGReward.Oxygen && countdown <= 0f;
+        if (!timeout && active) return null;
+        Kind = null;
+        return timeout ? Owner : null;
+    }
 }
 
 // One slot per player per match. Keep the high-water mark after spending,
@@ -153,7 +255,7 @@ internal sealed class NGPerkSlots
 
     public bool Grant(byte id, NGReward kind, int task)
     {
-        if ((byte)kind > (byte)NGReward.Discard || task <= latest.GetValueOrDefault(id)) return false;
+        if (kind > NGReward.Radio || task <= latest.GetValueOrDefault(id)) return false;
         latest[id] = task;
         if (held.TryGetValue(id, out var slot) && NGWordModeRules.ShouldReplace(slot.kind, kind)) held.Remove(id);
         if (kind == NGReward.Hint) return true;

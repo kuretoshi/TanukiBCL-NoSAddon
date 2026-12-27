@@ -48,6 +48,7 @@ internal sealed class NGWordMeetingButton : IDisposable
         if (root == null) return;
         usable = available;
         icon.color = !usable ? Color.gray : hovered ? new Color(.55f, 1f, 1f) : Color.white;
+        label.color = usable ? Color.white : Color.gray;
         if (count == remaining) return;
         count = remaining;
         label.text = name + " ×" + count;

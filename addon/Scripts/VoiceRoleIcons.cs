@@ -27,6 +27,12 @@ public static class VoiceRoleIcons
     public static readonly WrapSpriteLoader NGHint = new(() => Get(17));
     public static readonly WrapSpriteLoader NGMeeting = new(() => Get(18));
     public static readonly WrapSpriteLoader NGDiscard = new(() => Get(19));
+    public static readonly WrapSpriteLoader NGAddTask = new(() => Get(20));
+    public static readonly WrapSpriteLoader NGReactor = new(() => Get(21));
+    public static readonly WrapSpriteLoader NGComms = new(() => Get(22));
+    public static readonly WrapSpriteLoader NGOxygen = new(() => Get(23));
+    public static readonly WrapSpriteLoader NGBurger = new(() => Get(24));
+    public static readonly WrapSpriteLoader NGRadio = new(() => Get(25));
     public static Sprite InterviewerSprite => Get(6);
     public static Sprite VoiceJammingerSprite => Get(7);
     public static Sprite DyingVoiceSprite => Get(9);
@@ -39,13 +45,15 @@ public static class VoiceRoleIcons
     private static readonly string[] Names = { "Bibiri", "Talkative", "LimitSpeech", "NGWord", "SuperHero", "EvilHero",
         "Interviewer", "VoiceJamminger", "VoiceStone", "DyingVoiceMessage",
         "MegaphoneLaser", "PortableMegaphone", "WallEar", "ParrotTrainer", "Sonarman", "HeroWardrobe",
-        "NGShuffle", "NGHint", "NGMeeting", "NGDiscard" };
+        "NGShuffle", "NGHint", "NGMeeting", "NGDiscard",
+        "NGAddTask", "NGReactor", "NGComms", "NGOxygen", "NGBurger", "NGRadio" };
     private static readonly Sprite?[] Cache = new Sprite?[Names.Length];
     private static readonly float[] CanvasWidths = {
         256f / 175f, 256f / 175f, 256f / 175f, 256f / 175f, 256f / 175f, 256f / 175f,
         256f / 200f, 128f / 85f, 96f / 75f, 256f / 200f,
         256f / 175f, 256f / 175f, 1f, 1f, 256f / 175f, 256f / 175f,
-        1.46f, 1.46f, 1.46f, 1.46f
+        1.46f, 1.46f, 1.46f, 1.46f,
+        1.46f, 1.46f, 1.46f, 1.46f, 1.46f, 1.46f
     };
 
     private static Sprite Get(int index)

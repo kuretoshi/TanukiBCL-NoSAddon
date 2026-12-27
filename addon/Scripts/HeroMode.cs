@@ -53,6 +53,7 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
             superCooldown = config.Configuration("options.tanukiHeroMode.superCooldown", (0f, 120f, 5f), 10f, FloatConfigurationDecorator.Second);
             evilCooldown = config.Configuration("options.tanukiHeroMode.evilCooldown", (0f, 120f, 5f), 10f, FloatConfigurationDecorator.Second);
             config.Holder("options.tanukiHeroMode", new[] { ConfigurationTab.Settings }, new[] { definition })
+                .AppendConfiguration(SoloTestLobby.Option(definition, "options.tanukiHeroMode.dummies"))
                 .AppendConfiguration(superCooldown).AppendConfiguration(evilCooldown).AddTags(AddonRoleTag.Tag);
             superWin = preprocessor.CreateEnd("tanukiSuperHero", ((DefinedRole)SuperHero.MyRole).Color);
             evilWin = preprocessor.CreateEnd("tanukiEvilHero", ((DefinedRole)EvilHero.MyRole).Color);

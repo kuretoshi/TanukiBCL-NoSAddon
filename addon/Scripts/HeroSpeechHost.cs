@@ -71,8 +71,10 @@ public static class HeroSpeechHost
         var jobs = new List<object>();
         foreach (var player in players)
         {
+            if (SoloTestLobby.IsDummy(player)) continue;
             var hero = player.Role.GetAbility<HeroAbility>();
-            var task = VoiceAuthenticationTask.SpeechJob(player.PlayerId);
+            var task = NGWordMode.Current?.Tasks.Radio.SpeechJob(player.PlayerId)
+                ?? VoiceAuthenticationTask.SpeechJob(player.PlayerId);
             if (task != null) jobs.Add(task);
             else if (hero != null && hero.SpeechEligible) jobs.Add(hero.SpeechJob);
             if (player.TryGetModifier<NGWord.Instance>(out var ng) && ng.SpeechEligible) jobs.Add(ng.SpeechJob);
@@ -173,6 +175,7 @@ public static class HeroSpeechHost
     }
     private static void RecogniseHeroOrTask(Virial.Game.Player player, int request)
     {
-        if (!VoiceAuthenticationTask.Recognise(player, request)) player.Role.GetAbility<HeroAbility>()?.RecogniseSpeech(request);
+        if (NGWordMode.Current is { } mode) mode.Tasks.Radio.Recognise(player, request);
+        else if (!VoiceAuthenticationTask.Recognise(player, request)) player.Role.GetAbility<HeroAbility>()?.RecogniseSpeech(request);
     }
 }

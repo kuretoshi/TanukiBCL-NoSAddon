@@ -51,6 +51,13 @@ public static class NGWordSubmission
             return;
         }
         session = data.session; round = new(data.players); started = true;
+        if (NGWordMode.IsSelected && AmongUsClient.Instance.AmHost)
+        {
+            var dummies = NebulaAPI.CurrentGame!.GetAllPlayers()
+                .Where(SoloTestLobby.IsDummy).Select(p => p.PlayerId).ToArray();
+            if (dummies.Length > 0)
+                round.FillDummies(dummies, NGWordSettings.LoadForTimeout(), System.Random.Shared);
+        }
         round.SyncRemaining(Now, data.remaining);
     });
     private static readonly RemoteProcess<(string session, byte player, string value)> SubmitRpc = new("TanukiNGInputSubmitV1", (data, _) =>

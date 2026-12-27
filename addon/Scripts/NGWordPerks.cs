@@ -16,13 +16,23 @@ namespace TanukiBCL.Roles;
 internal sealed class NGWordPerks
 {
     private static readonly WrapSpriteLoader[] Icons =
-        { VoiceRoleIcons.NGShuffle, VoiceRoleIcons.NGHint, VoiceRoleIcons.NGMeeting, VoiceRoleIcons.NGDiscard };
+    {
+        VoiceRoleIcons.NGShuffle, VoiceRoleIcons.NGHint, VoiceRoleIcons.NGMeeting, VoiceRoleIcons.NGDiscard,
+        VoiceRoleIcons.NGAddTask, VoiceRoleIcons.NGReactor, VoiceRoleIcons.NGComms, VoiceRoleIcons.NGOxygen,
+        VoiceRoleIcons.NGBurger, VoiceRoleIcons.NGRadio
+    };
     private static readonly PerkDefinition[] Definitions =
     {
         new("tanukiNGShuffle", null, Icons[0], new UnityEngine.Color32(100, 210, 248, 255), null),
         new("tanukiNGHint", null, Icons[1], new UnityEngine.Color32(255, 211, 82, 255), null),
         new("tanukiNGMeeting", null, Icons[2], new UnityEngine.Color32(255, 102, 93, 255), null),
-        new("tanukiNGDiscard", null, Icons[3], new UnityEngine.Color32(200, 106, 255, 255), null)
+        new("tanukiNGDiscard", null, Icons[3], new UnityEngine.Color32(200, 106, 255, 255), null),
+        new("tanukiNGAddTask", null, Icons[4], new UnityEngine.Color32(89, 244, 140, 255), null),
+        new("tanukiNGReactor", null, Icons[5], new UnityEngine.Color32(255, 106, 53, 255), null),
+        new("tanukiNGComms", null, Icons[6], new UnityEngine.Color32(255, 96, 186, 255), null),
+        new("tanukiNGOxygen", null, Icons[7], new UnityEngine.Color32(44, 225, 213, 255), null),
+        new("tanukiNGBurger", null, Icons[8], new UnityEngine.Color32(255, 177, 39, 255), null),
+        new("tanukiNGRadio", null, Icons[9], new UnityEngine.Color32(94, 150, 255, 255), null)
     };
 
     private readonly NGPerkSlots slots = new();
@@ -47,7 +57,13 @@ internal sealed class NGWordPerks
         new("TanukiNGPerkUsedV1", (data, _) =>
             NGWordMode.Current?.Perks.Apply(data.player, (NGReward)data.kind, data.task, data.order));
 
-    // Resolve the same three RPCs on every client during preprocessing.
+    private static readonly RemoteProcess<(byte owner, int task)> RepairedRpc =
+        new("TanukiNGPerkSabotageEndV1", (data, _) =>
+            NGWordMode.Current?.Sabotage.Release(data.owner, data.task));
+
+    internal static void EndSabotage(byte owner, int task) => RepairedRpc.Invoke((owner, task));
+
+    // Resolve the same RPCs on every client during preprocessing.
     static NGWordPerks() { }
     internal static void Initialize()
     {
@@ -68,7 +84,7 @@ internal sealed class NGWordPerks
             gui.GetAttribute(Virial.Text.AttributeAsset.DocumentTitle), "tanuki.ngMode.perksTitle")));
         section.Append(new MetaWidgetOld.VerticalMargin(0.1f));
         section.Append(Definitions, perk => new MetaWidgetOld.WrappedWidget(
-            perk.GetPerkImageWidget(true, overlay: () => perk.GetPerkWidget())), 8, -1, 0, 0.7f);
+            perk.GetPerkImageWidget(true, overlay: () => perk.GetPerkWidget())), 5, -1, 0, 0.7f);
 
         // Match the translated heading by key, independent of language and column count.
         // Older versions of NoS have no help columns, so the perks go at the end.
@@ -92,7 +108,7 @@ internal sealed class NGWordPerks
 
     internal static void Grant(Player player, NGReward kind, int task) => GrantRpc.Invoke((player, (byte)kind, task));
 
-    private static string Text(string key) => NebulaAPI.Language.Translate("tanuki.ngMode." + key);
+    internal static string Text(string key) => NebulaAPI.Language.Translate("tanuki.ngMode." + key);
     private void Receive(Player player, NGReward kind, int task)
     {
         if (player.IsDead || player.IsDisconnected || !player.TryGetModifier<NGWord.Instance>(out var word) ||
@@ -144,7 +160,8 @@ internal sealed class NGWordPerks
             return;
         }
         if (kind == NGReward.Hint) return;
-        bool meeting = NGWordMode.Current?.InMeeting == true;
+        var mode = NGWordMode.Current;
+        bool meeting = mode?.InMeeting == true;
         bool active = Available(player, kind) && (meeting || player.CanMove);
         if (enabled != active)
         {
@@ -153,7 +170,7 @@ internal sealed class NGWordPerks
         }
         // MeetingHud covers the ordinary perk bar. The shortcut uses the same
         // host request and task number, so the two views never own separate uses.
-        if (!meeting || !active) { CloseMeeting(); return; }
+        if (!meeting || !mode!.InUsablePhase(kind)) { CloseMeeting(); return; }
         if (meetingButton == null)
         {
             var lease = lifetime;
@@ -163,7 +180,7 @@ internal sealed class NGWordPerks
                     if (lease?.IsDeadObject == false && NGWordMode.Current?.InMeeting == true) Request(player, kind);
                 });
         }
-        meetingButton.Update(true, slots.Count(player.PlayerId));
+        meetingButton.Update(active, slots.Count(player.PlayerId));
     }
 
     internal void CloseMeeting() { meetingButton?.Dispose(); meetingButton = null; }
@@ -186,7 +203,19 @@ internal sealed class NGWordPerks
             NGWordMode.Current!.RequestMeeting(player, task);
             return;
         }
+        var mode = NGWordMode.Current!;
         byte[] order = Array.Empty<byte>();
+        if (kind is NGReward.AddTask or NGReward.Burger or NGReward.Radio)
+        {
+            if (mode.PickTarget(player, kind) is not byte id) return;
+            order = new[] { id };
+        }
+        if (NGWordModeRules.IsSabotage(kind))
+        {
+            bool queued = mode.InMeeting;
+            if (!mode.Sabotage.Prepare(player.PlayerId, kind, task, queued)) return;
+            if (queued) order = new byte[] { 1 };
+        }
         if (kind == NGReward.Shuffle)
         {
             order = NebulaAPI.CurrentGame!.GetAllPlayers()
@@ -214,6 +243,10 @@ internal sealed class NGWordPerks
             mode.Notify(Text("discarded"));
             return;
         }
+        if (NGWordModeRules.IsSabotage(kind))
+            mode.Sabotage.Track(player.PlayerId, kind, task, order.Length != 0);
+        if (kind is NGReward.AddTask or NGReward.Burger or NGReward.Radio && order.Length == 1 && game.GetPlayer(order[0]) is { } target)
+            mode.ApplyTarget(target, kind);
         if (kind == NGReward.Shuffle && order.Length >= 2)
         {
             var holders = order.Select(id => game.GetPlayer(id)?.GetModifiers<NGWord.Instance>().FirstOrDefault()).ToArray();

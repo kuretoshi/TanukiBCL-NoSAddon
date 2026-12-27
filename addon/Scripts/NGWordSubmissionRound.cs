@@ -13,6 +13,14 @@ public sealed class NGWordSubmissionRound
     public int Count => players.Count;
     public int Confirmed => words.Count;
     public bool HasSubmitted(byte player) => words.ContainsKey(player);
+    public void FillDummies(IEnumerable<byte> ids, NGWordEntry[] entries, Random random)
+    {
+        var shuffled = entries.OrderBy(_ => random.Next()).ToArray();
+        int index = 0;
+        foreach (byte id in ids)
+            if (players.Contains(id) && !HasSubmitted(id))
+                words.Add(id, shuffled[index++ % shuffled.Length]);
+    }
     public void SyncRemaining(long now, int milliseconds) => deadline = milliseconds < 0 ? null : now + Math.Min(milliseconds, 180000);
     public int RemainingMilliseconds(long now) => deadline.HasValue ? (int)Math.Max(0, Math.Min(180000, deadline.Value - now)) : -1;
     public bool HasTimedOut(long now) => deadline.HasValue && now >= deadline.Value;
