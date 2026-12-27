@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Nebula.Configuration;
+using Nebula.Modules;
 using Nebula.Roles.Assignment;
 using Nebula.Utilities;
 using Virial;
@@ -25,12 +26,39 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
     private static GameEnd superWin = null!, evilWin = null!, draw = null!;
     private static CommunicableTextTag victoryReason = null!;
     private bool started;
-    private TMPro.TextMeshPro? counter;
+    internal static HeroMode? Current => NebulaAPI.CurrentGame?.GameMode as HeroMode;
+    internal static IntegerConfiguration TaskInterval = null!;
+    internal static BoolConfiguration Overwrite = null!;
+    internal static IntegerConfiguration BoostSeconds = null!, SlowSeconds = null!, StopSeconds = null!;
+    internal static FloatConfiguration PerkRange = null!;
+    internal readonly HeroPerks Perks = new();
+    internal readonly HeroSpawn Spawn = new();
+    private readonly HeroTasks tasks = new();
+    private ProgressTracker? tracker;
+    private readonly HeroAttacks attacks = new();
+    private (byte attacker, byte target)? resolving;
+    private static readonly RemoteProcess<(Player attacker, Player target, int sequence)> AttackRpc =
+        new("TanukiHeroAttackV1", (m, _) =>
+        {
+            if (AmongUsClient.Instance.AmHost && NebulaAPI.CurrentGame is { GameMode: HeroMode mode } game)
+                mode.ReceiveAttack(game, m.attacker, m.target, m.sequence);
+        });
+    private static readonly RemoteProcess<(Player first, Player second)> ClashRpc =
+        new("TanukiHeroClashV1", (m, _) =>
+        {
+            if (NebulaAPI.CurrentGame?.GameMode is not HeroMode { started: true } ||
+                (!m.first.AmOwner && !m.second.AmOwner)) return;
+            m.first.VanillaPlayer?.ShowFailedMurder();
+            m.second.VanillaPlayer?.ShowFailedMurder();
+        });
+
+    static HeroMode() { }
+    private HeroScore? counter;
     private (HeroKind team, int allies, int enemies)? displayed;
 
     // Abilities and the assignment table can be created before the intro
     // installs Game.GameMode. Use the synchronized lobby selection there.
-    internal static bool IsSelected => GeneralConfigurations.CurrentGameMode == definition;
+    internal static bool IsSelected => definition != null && GeneralConfigurations.CurrentGameMode == definition;
     internal static float Cooldown(HeroKind kind) => kind == HeroKind.Super ? superCooldown : evilCooldown;
     internal static HeroKind? KindOf(Player player) => player.Role?.Role == SuperHero.MyRole ? HeroKind.Super :
         player.Role?.Role == EvilHero.MyRole ? HeroKind.Evil : null;
@@ -41,6 +69,8 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
 
     public static void Preprocess(NebulaPreprocessor preprocessor)
     {
+        HeroSpawn.Initialize();
+        HeroPerks.Initialize();
         // FreePlayRoleAllocator supplies one editable slot per player, then
         // broadcasts the edited table and starts the game in a single RPC.
         definition = preprocessor.RegisterGameMode("gamemode.tanukiHero", 2, typeof(HeroMode),
@@ -52,9 +82,18 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
             var config = NebulaAPI.Configurations;
             superCooldown = config.Configuration("options.tanukiHeroMode.superCooldown", (0f, 120f, 5f), 10f, FloatConfigurationDecorator.Second);
             evilCooldown = config.Configuration("options.tanukiHeroMode.evilCooldown", (0f, 120f, 5f), 10f, FloatConfigurationDecorator.Second);
+            TaskInterval = config.Configuration("options.tanukiHeroMode.tasksPerPerk", (1, 10), 3);
+            Overwrite = config.Configuration("options.tanukiHeroMode.overwrite", true);
+            BoostSeconds = config.Configuration("options.tanukiHeroMode.boost", (1, 30), 10);
+            SlowSeconds = config.Configuration("options.tanukiHeroMode.slow", (1, 30), 8);
+            StopSeconds = config.Configuration("options.tanukiHeroMode.stop", (1, 30), 5);
+            PerkRange = config.Configuration("options.tanukiHeroMode.range", (1f, 10f, .5f), 3f);
             config.Holder("options.tanukiHeroMode", new[] { ConfigurationTab.Settings }, new[] { definition })
                 .AppendConfiguration(SoloTestLobby.Option(definition, "options.tanukiHeroMode.dummies"))
-                .AppendConfiguration(superCooldown).AppendConfiguration(evilCooldown).AddTags(AddonRoleTag.Tag);
+                .AppendConfiguration(superCooldown).AppendConfiguration(evilCooldown)
+                .AppendConfiguration(TaskInterval).AppendConfiguration(Overwrite)
+                .AppendConfiguration(BoostSeconds).AppendConfiguration(SlowSeconds)
+                .AppendConfiguration(StopSeconds).AppendConfiguration(PerkRange).AddTags(AddonRoleTag.Tag);
             superWin = preprocessor.CreateEnd("tanukiSuperHero", ((DefinedRole)SuperHero.MyRole).Color);
             evilWin = preprocessor.CreateEnd("tanukiEvilHero", ((DefinedRole)EvilHero.MyRole).Color);
             draw = preprocessor.CreateEnd("tanukiHeroDraw", Virial.Color.White);
@@ -64,8 +103,40 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
 
     private void OnStart(GameStartEvent ev)
     {
+        if (started) return;
         started = true;
+        Spawn.Start(ev.Game);
+        tasks.Start(ev.Game.LocalPlayer);
         UpdateCounter(ev.Game);
+    }
+
+    private void OnTask(PlayerTaskCompleteEvent ev)
+    {
+        if (!started || ev.IsVirtualTask || ev.Player.IsDead || ev.Player.IsDisconnected) return;
+        if (ev.Player.AmOwner) tasks.Completed();
+        Perks.Completed(ev.Player);
+    }
+
+    private void TaskText(PlayerTaskTextLocalEvent ev)
+    {
+        if (started && !ev.Player.IsDead) ev.AppendText(Perks.Status(ev.Player.PlayerId));
+    }
+
+    private void UpdatePerks(GameUpdateEvent ev)
+    {
+        if (!started) return;
+        tasks.Update(ev.Game.LocalPlayer);
+        Perks.Update(ev.Game.LocalPlayer);
+    }
+
+    // Hide only the tracker (not its sibling task list) after NoS applies
+    // its standard visibility policy, even when the HUD has been recreated.
+    [EventPriority(EventPriority.Low)]
+    private void HideTaskBar(GameHudUpdateEvent ev)
+    {
+        if (!started) return;
+        if (tracker == null) tracker = HudManager.Instance?.TaskStuff?.GetComponentInChildren<ProgressTracker>(true);
+        if (tracker != null && tracker.gameObject.activeSelf) tracker.gameObject.SetActive(false);
     }
 
     private void OnEnd(GameEndEvent ev) => ClearCounter();
@@ -74,7 +145,10 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
     private void ClearCounter()
     {
         started = false;
-        if (counter != null) UnityEngine.Object.Destroy(counter.gameObject);
+        attacks.Clear();
+        Perks.Close();
+        tracker = null;
+        counter?.Close();
         counter = null;
         displayed = null;
     }
@@ -95,40 +169,60 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
         foreach (var player in game.GetAllPlayers())
             alive.Count(KindOf(player), player.IsDead, player.IsDisconnected);
         var (allies, enemies) = alive.RemainingFor(team);
-        if (counter != null && displayed == (team, allies, enemies)) return;
-        if (counter == null)
+        if (counter?.Visible == true && displayed == (team, allies, enemies)) return;
+        if (counter?.Visible != true || displayed?.team != team)
         {
+            counter?.Close();
             var hud = HudManager.Instance;
-            var template = hud?.KillButton?.cooldownTimerText;
-            if (hud == null || template == null) return;
-            counter = UnityEngine.Object.Instantiate(template, hud.transform);
-            counter.name = "TanukiHeroSurvivors";
-            counter.transform.localScale = UnityEngine.Vector3.one;
-            counter.gameObject.SetAsUIAspectContent(AspectPosition.EdgeAlignments.Top, new UnityEngine.Vector3(0, .45f, -30f));
-            counter.GetComponent<AspectPosition>().updateAlways = true;
-            counter.rectTransform.sizeDelta = new UnityEngine.Vector2(5f, .45f);
-            counter.enableAutoSizing = false;
-            counter.fontSize = 1.6f;
-            counter.enableWordWrapping = false;
-            counter.alignment = TMPro.TextAlignmentOptions.Center;
-            counter.color = UnityEngine.Color.white;
-            counter.richText = true;
-            counter.overrideColorTags = false;
-            counter.enabled = true;
-            counter.gameObject.SetActive(true);
+            if (hud == null) return;
+            counter = new HeroScore(hud.transform, team);
         }
-        const string blue = "#66C9FF", red = "#FF7575";
-        var (allyColor, enemyColor) = team == HeroKind.Super ? (blue, red) : (red, blue);
-        string friends = string.Format(NebulaAPI.Language.Translate("tanuki.heroMode.allies"), allies);
-        string foes = string.Format(NebulaAPI.Language.Translate("tanuki.heroMode.enemies"), enemies);
-        counter.text = $"<color={allyColor}>{friends}</color>   |   <color={enemyColor}>{foes}</color>";
+        counter.Set(allies, enemies);
         displayed = (team, allies, enemies);
+    }
+
+    internal static void RequestAttack(Player attacker, Player target, int sequence) =>
+        AttackRpc.Invoke((attacker, target, sequence));
+
+    internal static bool IsResolving(Player attacker, Player target) =>
+        NebulaAPI.CurrentGame?.GameMode is HeroMode mode && mode.resolving == (attacker.PlayerId, target.PlayerId);
+
+    private static bool CanFight(Player a, Player b) => !a.IsDead && !a.IsDisconnected && !b.IsDead && !b.IsDisconnected &&
+        HeroModeRules.Opponents(KindOf(a), KindOf(b));
+
+    private void ReceiveAttack(Game game, Player attacker, Player target, int sequence)
+    {
+        if (!started) return;
+        double now = UnityEngine.Time.realtimeSinceStartupAsDouble;
+        ResolveAttacks(game, now);
+        if (!CanFight(attacker, target) || attacker.Role.GetAbility<HeroAbility>()?.CanUseKill != true) return;
+        if (attacks.TryClash(attacker.PlayerId, target.PlayerId, sequence, now))
+            ClashRpc.Invoke((attacker, target));
+    }
+
+    private void ResolveAttacks(Game game, double now)
+    {
+        while (attacks.TakeExpired(now, out var strike))
+        {
+            if (game.GetPlayer(strike.attacker) is not { } attacker || game.GetPlayer(strike.target) is not { } target ||
+                !CanFight(attacker, target)) continue;
+            // Transformation was checked when the host received this press. Keep a
+            // valid last-frame hit even if the transformation expired while waiting.
+            resolving = strike;
+            try
+            {
+                attacker.MurderPlayer(target, KindOf(attacker) == HeroKind.Super ?
+                    AddonDeathStates.SuperHero : AddonDeathStates.EvilHero, null, KillParameter.NormalKill);
+            }
+            finally { resolving = null; }
+        }
     }
 
     [OnlyHost]
     private void CheckEnd(GameUpdateEvent ev)
     {
         if (!started) return;
+        ResolveAttacks(ev.Game, UnityEngine.Time.realtimeSinceStartupAsDouble);
         var alive = new HeroSurvivors();
         foreach (var player in ev.Game.GetAllPlayers())
         {

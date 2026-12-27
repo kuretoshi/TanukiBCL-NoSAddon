@@ -25,6 +25,36 @@ internal static class NGWordModeTests
         check(race.Complete(3, 2, 2, false, false, false) && !race.Complete(0, 2, 2, false, false, false) &&
               race.Finisher == 3, "the first finisher alone wins");
         check(new NGWordProgress().Complete(0, 1, 1, false, false, false), "a new game starts clean");
+        var local = new NGWordProgress();
+        local.SetDummyTasks(9, 10);
+        local.AddTask(3, 4);
+        check(local.Personal(1, 5, 2) == (5, 2), "remote players and dummies cannot change the local task bar");
+        local.AddTask(1, 5);
+        check(local.Personal(1, 5, 2) == (6, 2) && local.Personal(1, 6, 3) == (6, 3),
+            "the local task bar counts an extra task once, before and after the quota sync");
+        check(local.Personal(2, 0, 1) == (0, 0) && local.Personal(3, 5, 5) == (5, 5),
+            "the bar handles setup and full completion");
+
+        var ok = new NGWordAssignment(NGWordList.Parse("タスク")[0].Encode(int.MaxValue));
+        var unprotected = new NGWordAssignment(NGWordList.Parse("会議")[0].Encode(7));
+        ok.RevealHint(1);
+        ok.StartOkWord(30, 10);
+        check(ok.Request == 1 && ok.HintText == "タ…" && ok.OkSecondsLeft(30) == 10 &&
+            ok.ResolveHit(int.MaxValue, 31) == NGWordHit.Ignore, "activation rejects prior speech and keeps hints");
+        check(unprotected.ResolveHit(7, 33) == NGWordHit.Eliminate, "another player's word remains lethal");
+        ok.Used = true;
+        check(ok.OkSecondsLeft(39.9) == 1 && ok.ResolveHit(1, 39.9) == NGWordHit.Win &&
+            ok.ResolveHit(1, 40.2) == NGWordHit.Ignore, "the host resolves a win only once across recognizers");
+        var limit = new NGWordAssignment(NGWordList.Parse("タスク")[0].Encode(9));
+        limit.StartOkWord(20, 5);
+        check(limit.OkSecondsLeft(25) == 0 && limit.ResolveHit(limit.Request, 25) == NGWordHit.Eliminate &&
+            limit.ResolveHit(limit.Request, 26) == NGWordHit.Ignore, "ordinary NG death resumes at the deadline");
+        var redeal = new NGWordAssignment(NGWordList.Parse("タスク")[0].Encode(80));
+        redeal.StartOkWord(50, 60);
+        int beforeShuffle = redeal.Request;
+        redeal.Redeal(NGWordList.Parse("会議")[0]);
+        check(redeal.OkSecondsLeft(71) == 39 && redeal.ResolveHit(beforeShuffle, 71) == NGWordHit.Ignore &&
+            redeal.ResolveHit(redeal.Request, 72) == NGWordHit.Win, "only the newly assigned word can win after a shuffle");
 
         var extra = new NGWordProgress();
         extra.Complete(4, 3, 4, false, false, false);
@@ -44,13 +74,14 @@ internal static class NGWordModeTests
         var random = new Random(20261227);
         var buttons = NGWordModeRules.Buttons(true, true, true, true);
         var rewards = Enumerable.Range(0, 500).Select(_ => NGWordModeRules.Draw(random, buttons, true)).ToHashSet();
-        check(rewards.Count == 10 && rewards.SetEquals(Enum.GetValues<NGReward>()), "all ten perks can be drawn");
+        check(rewards.Count == 11 && rewards.SetEquals(Enum.GetValues<NGReward>()), "all eleven perks can be drawn");
         var afterReveal = Enumerable.Range(0, 500).Select(_ => NGWordModeRules.Draw(random, buttons, false)).ToHashSet();
-        check(afterReveal.Count == 9 && !afterReveal.Contains(NGReward.Hint), "only the exhausted hint is removed");
+        check(afterReveal.Count == 10 && !afterReveal.Contains(NGReward.Hint), "only the exhausted hint is removed");
         for (int mask = 0; mask < 16; mask++)
         {
             var pool = NGWordModeRules.Buttons((mask & 1) != 0, (mask & 2) != 0, (mask & 4) != 0, (mask & 8) != 0);
             check(pool.Distinct().Count() == pool.Length && pool.Contains(NGReward.AddTask) && pool.Contains(NGReward.Radio) &&
+                pool.Contains(NGReward.OkWord) &&
                 pool.Contains(NGReward.Reactor) == ((mask & 1) != 0) && pool.Contains(NGReward.Comms) == ((mask & 2) != 0) &&
                 pool.Contains(NGReward.Oxygen) == ((mask & 4) != 0) && pool.Contains(NGReward.Burger) == ((mask & 8) != 0),
                 "map capabilities filter unavailable perks without weighting any option twice");
@@ -133,6 +164,11 @@ internal static class NGWordModeTests
                     $"replace only different unused buttons: {reward} -> {incoming}");
         }
         var slots = new NGPerkSlots();
+        for (int task = 1; task <= 10; task++)
+            check(slots.Grant(2, NGReward.Shuffle, task) && slots.Count(2) == task, "count every grant up to a two-digit stack");
+        for (int task = 1; task <= 10; task++)
+            check(slots.Spend(2, NGReward.Shuffle, task) && !slots.Spend(2, NGReward.Shuffle, task) &&
+                slots.Count(2) == 10 - task, "only confirmed uses decrement the displayed stack");
         check(slots.Grant(1, NGReward.Meeting, 1) && slots.Grant(1, NGReward.Meeting, 2) && slots.Count(1) == 2,
             "a repeated perk stacks without creating a second slot");
         check(slots.Grant(1, NGReward.Shuffle, 3) && slots.Count(1) == 1 &&
@@ -244,7 +280,7 @@ internal static class NGWordModeTests
         check(!playing.Draw && !playing.Winner.HasValue, "the host can play against silent dummies");
         practice.Count(0, true, false, true);
         check(practice.Draw && !practice.Winner.HasValue, "do not strand a dead host with multiple silent dummies");
-        Console.WriteLine("PASS NG Word Game: 10 perks, map pools, extra tasks, burger and radio timers, sabotage wins, comms, meetings, hints, 2–24 player redeals and last survivor");
+        Console.WriteLine("PASS NG Word Game: 11 perks, stacked uses, OK Word, personal task bar, map pools, extra tasks, burger and radio timers, sabotage wins, comms, meetings, hints, 2–24 player redeals and last survivor");
     }
 
     private static void CheckRadio(Action<bool, string> check)

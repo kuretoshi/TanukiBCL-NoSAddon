@@ -6,6 +6,15 @@ using Virial.Game;
 
 namespace TanukiBCL.Roles;
 
+// RoleTask enables the real task consoles even on the impostor side, without
+// adding either team's endless assignments to the crewmate victory quota.
+internal sealed class HeroTaskRole : RuntimeSingleAbilityAssignable<HeroAbility>, RuntimeRole
+{
+    internal HeroTaskRole(Player player, DefinedSingleAbilityRole<HeroAbility> role, int[] arguments)
+        : base(player, role, arguments) { }
+    RoleTaskType RuntimeRole.TaskType => RoleTaskType.RoleTask;
+}
+
 public sealed class SuperHero : DefinedSingleAbilityRoleTemplate<HeroAbility>, DefinedRole, IAssignableDocument
 {
     private static readonly HeroRoleSettings Options = new("tanukiSuperHero");
@@ -19,6 +28,8 @@ public sealed class SuperHero : DefinedSingleAbilityRoleTemplate<HeroAbility>, D
     Virial.Media.Image? DefinedAssignable.IconImage => HeroVisual.SuperIcon;
     bool IAssignableDocument.HasTips => true;
     public override HeroAbility CreateAbility(Player player, int[] arguments) => new(player, HeroKind.Super, Options);
+    RuntimeRole RuntimeAssignableGenerator<RuntimeRole>.CreateInstance(Player player, int[] arguments) =>
+        HeroMode.IsSelected ? new HeroTaskRole(player, this, arguments) : new RuntimeSingleAbilityAssignable<HeroAbility>(player, this, arguments);
     AbilityAssignmentStatus DefinedRole.AssignmentStatus => AbilityAssignmentStatus.CanLoadToCrewmate;
     MultipleAssignmentType DefinedRole.MultipleAssignment => MultipleAssignmentType.AsUniqueKillAbility;
 }
@@ -36,6 +47,8 @@ public sealed class EvilHero : DefinedSingleAbilityRoleTemplate<HeroAbility>, De
     Virial.Media.Image? DefinedAssignable.IconImage => HeroVisual.EvilIcon;
     bool IAssignableDocument.HasTips => true;
     public override HeroAbility CreateAbility(Player player, int[] arguments) => new(player, HeroKind.Evil, Options);
+    RuntimeRole RuntimeAssignableGenerator<RuntimeRole>.CreateInstance(Player player, int[] arguments) =>
+        HeroMode.IsSelected ? new HeroTaskRole(player, this, arguments) : new RuntimeSingleAbilityAssignable<HeroAbility>(player, this, arguments);
     AbilityAssignmentStatus DefinedRole.AssignmentStatus => AbilityAssignmentStatus.Killers;
     MultipleAssignmentType DefinedRole.MultipleAssignment => MultipleAssignmentType.AsUniqueKillAbility;
 }

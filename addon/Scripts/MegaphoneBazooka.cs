@@ -57,7 +57,14 @@ public sealed class MegaphoneBazooka : DefinedSingleAbilityRoleTemplate<Megaphon
     // 0=charge, 1=fire, 2=cancel, 3=charge preview. IDs reject old/duplicate shots.
     // NoS visits Item1..Item7 but not ValueTuple.Rest. Keep each tuple at <=7 fields.
     private static readonly RemoteProcess<(Player player, int id, int command, float angle, float width, (float x, float y) position, float energy)> StateRpc =
-        new("TanukiMegaphoneStateV3", (m, _) => m.player.Role.GetAbility<Ability>()?.Receive(m.id, m.command, m.angle, m.width, m.position.x, m.position.y, m.energy));
+        new("TanukiMegaphoneStateV3", (m, _) =>
+        {
+            var ability = m.player.Role.GetAbility<Ability>();
+            // Only the accepted perk use can initiate a Hero Mode shot. Aim,
+            // fire and cancellation then follow the same channel as the role.
+            if (ability == null && m.command != 0) ability = m.player.Role.GetAbility<HeroAbility>()?.PerkLaser;
+            ability?.Receive(m.id, m.command, m.angle, m.width, m.position.x, m.position.y, m.energy);
+        });
 
     public sealed class Ability : AbstractPlayerAbility, IPlayerAbility
     {
@@ -83,11 +90,29 @@ public sealed class MegaphoneBazooka : DefinedSingleAbilityRoleTemplate<Megaphon
         bool IPlayerAbility.HideKillButton => !NormalKill || phase != Phase.Idle;
         bool IPlayerAbility.BlockUsingUtility => phase != Phase.Idle;
 
-        public Ability(Player player) : base(player)
+        private readonly bool perk;
+        internal bool Busy => phase != Phase.Idle;
+        internal bool Firing => phase == Phase.Firing;
+        internal int SecondsLeft => Busy ? Mathf.CeilToInt((Firing ? 5f : (float)ChargeTime) - elapsed) : 0;
+
+        private void OpenBridge(Player player)
         {
-            if (!AmOwner) return;
             try { bridge = new SharedVoiceBridge(player.PlayerId); LastBridgeError = null; System.Console.WriteLine("[TanukiBCL] Megaphone voice bridge opened for PID " + Environment.ProcessId + " at " + bridge.DescriptorPath); }
             catch (Exception ex) { LastBridgeError = ex.Message; System.Console.WriteLine("[TanukiBCL] Megaphone voice bridge failed: " + ex); }
+        }
+
+        internal void StartPerk(int token)
+        {
+            if (!perk || Busy || token <= shotId) return;
+            var p = MyPlayer.TruePosition;
+            Receive(token, 0, AmOwner ? ReadAim() : 0f, MinWidth, p.x, p.y, 0f);
+        }
+
+        public Ability(Player player, bool perk = false) : base(player)
+        {
+            this.perk = perk;
+            if (!AmOwner || perk) return;
+            OpenBridge(player);
             button = NebulaAPI.Modules.AbilityButton(this, player, VirtualKeyInput.FixedAbility, (float)Cooldown,
                 "tanukiMegaphone.fire", MegaphoneVisual.Icon,
                 _ => phase == Phase.Idle && player.CanMove,
@@ -114,6 +139,7 @@ public sealed class MegaphoneBazooka : DefinedSingleAbilityRoleTemplate<Megaphon
                 case 0:
                     if (id <= shotId || MyPlayer.IsDead || MeetingHud.Instance != null || ExileController.Instance != null) return;
                     Clear();
+                    if (perk && AmOwner) OpenBridge(MyPlayer);
                     shotId = id;
                     phase = Phase.Charging;
                     MegaphoneBroadcast.Set(MyPlayer.PlayerId, 0, VoiceRange, VoiceEffect, id, false, true);
@@ -154,6 +180,7 @@ public sealed class MegaphoneBazooka : DefinedSingleAbilityRoleTemplate<Megaphon
 
         private void Update(GameUpdateEvent ev)
         {
+            if (perk && !Busy) return;
             bool eligible = !MyPlayer.IsDead && !MyPlayer.IsDisconnected && AmongUsClient.Instance != null &&
                 AmongUsClient.Instance.GameState == InnerNet.InnerNetClient.GameStates.Started &&
                 MeetingHud.Instance == null && ExileController.Instance == null;
@@ -187,7 +214,7 @@ public sealed class MegaphoneBazooka : DefinedSingleAbilityRoleTemplate<Megaphon
             {
                 MegaphoneBroadcast.Set(MyPlayer.PlayerId, voiceEnergy, VoiceRange, VoiceEffect, shotId, true);
                 if (elapsed >= 5f) { Finish(); return; } // Nova's beam duration default.
-                if (AmOwner)
+                if (perk ? AmongUsClient.Instance?.AmHost == true : AmOwner)
                 {
                     HitTargets();
                 }
@@ -223,7 +250,8 @@ public sealed class MegaphoneBazooka : DefinedSingleAbilityRoleTemplate<Megaphon
             foreach (var target in NebulaAPI.CurrentGame!.GetAllPlayers())
             {
                 if (target.IsDead || target.IsDisconnected || target.PlayerId == MyPlayer.PlayerId || attempted.Contains(target.PlayerId)) continue;
-                if (!FriendlyFire && target.IsImpostor) continue;
+                if (perk ? !HeroModeRules.Opponents(HeroMode.KindOf(MyPlayer), HeroMode.KindOf(target))
+                    : !FriendlyFire && target.IsImpostor) continue;
                 var position = target.TruePosition;
                 if (!MegaphoneCharge.Hits(position.x - originX, position.y - originY, angle, width)) continue;
                 attempted.Add(target.PlayerId);
@@ -254,6 +282,7 @@ public sealed class MegaphoneBazooka : DefinedSingleAbilityRoleTemplate<Megaphon
 
         private void Clear()
         {
+            if (perk) { bridge?.Dispose(); bridge = null; }
             MegaphoneBroadcast.Remove(MyPlayer.PlayerId);
             visual?.Dispose(); visual = null;
             audio?.Dispose(); audio = null;

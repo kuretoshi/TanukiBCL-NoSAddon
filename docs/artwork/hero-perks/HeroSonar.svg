@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <path fill="#027c88" stroke="#ffffff" stroke-width="8" stroke-linejoin="round" stroke-linecap="round" d="M 24.6 38.58 L 19.67 38.58 C 14.73 38.58 12.22 41.68 12.22 46.33 L 12.22 66.46 C 12.22 70.92 14.63 73.72 19.28 73.72 L 26.83 73.72 L 26.83 38.58 Z"/>
+  <path fill="#16d2d2" stroke="#ffffff" stroke-width="8" stroke-linejoin="round" stroke-linecap="round" d="M 23.83 43.03 C 23.83 27.54 32.06 18.53 47.27 18.53 C 62.66 18.53 70.79 28.7 70.79 43.03 L 70.79 72.47 C 70.79 77.99 68.28 81.47 63.24 81.47 L 57.14 81.47 C 54.34 81.47 53.17 79.53 53.17 76.63 L 53.17 70.72 L 44.84 70.72 L 44.84 76.73 C 44.84 79.73 43.29 81.47 40.29 81.47 L 31.87 81.47 C 26.54 81.47 23.83 78.37 23.83 73.34 Z"/>
+  <path fill="#027c88" stroke="#0d1020" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" d="M 24.6 38.58 L 19.67 38.58 C 14.73 38.58 12.22 41.68 12.22 46.33 L 12.22 66.46 C 12.22 70.92 14.63 73.72 19.28 73.72 L 26.83 73.72 L 26.83 38.58 Z"/>
+  <path fill="#16d2d2" stroke="#0d1020" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" d="M 23.83 43.03 C 23.83 27.54 32.06 18.53 47.27 18.53 C 62.66 18.53 70.79 28.7 70.79 43.03 L 70.79 72.47 C 70.79 77.99 68.28 81.47 63.24 81.47 L 57.14 81.47 C 54.34 81.47 53.17 79.53 53.17 76.63 L 53.17 70.72 L 44.84 70.72 L 44.84 76.73 C 44.84 79.73 43.29 81.47 40.29 81.47 L 31.87 81.47 C 26.54 81.47 23.83 78.37 23.83 73.34 Z"/>
+  <path fill="#027c88" stroke="none" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" d="M 27.42 42.55 C 27.42 30.73 32.06 24.15 37.97 21.44 C 28.68 24.63 25.57 32.19 25.57 43.13 L 25.57 73.24 C 25.57 77.5 27.51 79.73 31.78 79.73 L 40.1 79.73 C 41.55 79.73 42.72 78.56 43.1 77.02 L 35.45 77.02 C 29.64 77.02 28.09 74.69 28.09 70.53 Z"/>
+  <path fill="#a8edf7" stroke="#0d1020" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" d="M 42.62 32.96 C 49.98 29.67 64.21 29.29 71.76 32.67 C 76.12 34.61 78.15 37.8 78.05 42.46 C 77.96 48.27 73.12 51.74 64.98 52.14 C 55.4 52.71 46.58 50.88 43.2 47.59 C 39.71 44.29 39.23 36.16 42.62 32.96 Z"/>
+  <path fill="#4aa5c1" stroke="none" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" d="M 41.74 41.87 C 45.33 46.42 54.72 48.07 64.3 47.39 C 70.98 47.01 75.35 44.87 76.21 41.09 C 76.31 46.42 72.15 49.91 64.79 50.39 C 55.59 50.97 47.95 49.23 44.46 46.33 C 43 45.16 42.23 43.52 41.74 41.87 Z"/>
+  <path fill="#e8fbff" stroke="none" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" d="M 47.95 33.25 C 53.75 31.32 64.79 31.51 69.14 33.55 C 72.54 35.1 72.05 37.03 68.66 37.42 C 63.73 37.9 56.37 35.48 50.75 35.77 C 47.55 35.97 45.81 34.51 47.95 33.25 Z"/>
+  <ellipse cx="72" cy="66" rx="22" ry="22" fill="#67fa83" stroke="#ffffff" stroke-width="8"/>
+  <ellipse cx="72" cy="66" rx="22" ry="22" fill="#67fa83" stroke="#0d1020" stroke-width="3.8"/>
+  <ellipse cx="72" cy="66" rx="16.7" ry="16.7" fill="#093c39" stroke="#0d1020" stroke-width="2.4"/>
+  <ellipse cx="72" cy="66" rx="9.3" ry="9.3" fill="none" stroke="#1a8963" stroke-width="1.6"/>
+  <path fill="none" stroke="#1a8963" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round" d="M 56 66 L 88 66 M 72 50 L 72 82"/>
+  <path fill="#36cf5d" stroke="none" stroke-width="0" stroke-linejoin="round" stroke-linecap="round" d="M 72 66 L 72 50.5 C 76 50.5 80 52 83.5 55.5 Z"/>
+  <path fill="none" stroke="#b8ff56" stroke-width="3.05" stroke-linejoin="round" stroke-linecap="round" d="M 72 66 L 83 55.5"/>
+  <ellipse cx="72" cy="66" rx="2.6" ry="2.6" fill="#d8ff7d" stroke="none" stroke-width="0"/>
+  <ellipse cx="63" cy="61" rx="2.4" ry="2.4" fill="#97ff6b" stroke="none" stroke-width="0"/>
+  <ellipse cx="79.5" cy="73.5" rx="2.7" ry="2.7" fill="#afff64" stroke="none" stroke-width="0"/>
+</svg>

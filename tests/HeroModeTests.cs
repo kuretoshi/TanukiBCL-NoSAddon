@@ -55,6 +55,104 @@ public static class HeroModeTests
         wiped.Count(HeroKind.Evil, true, false);
         check(wiped.RemainingFor(HeroKind.Super) == (0, 0), "a fresh tally keeps no players from the last update");
         check(wiped.Result == HeroModeResult.Draw, "no survivors is a draw");
-        Console.WriteLine("PASS Hero Mode allocation, living ally/enemy counts, transformed attacks, team filtering, elimination, disconnects and draws");
+        CheckAttacks(check);
+        CheckPerks(check);
+        Console.WriteLine("PASS Hero Mode allocation, living counts, transformed attacks, reciprocal shields, team filtering, elimination, disconnects and draws");
+    }
+
+    private static void CheckPerks(Action<bool, string> check)
+    {
+        var random = new Random(2071);
+        int[] types = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 8, 9 };
+        var slots = types.Take(HeroModeRules.VisibleTasks).ToArray();
+        check(slots.Length == 5, "limit the visible task list to five");
+        for (int i = 0; i < 5000; i++)
+        {
+            int finished = random.Next(5);
+            var active = slots.Where((_, j) => j != finished).ToHashSet();
+            int next = HeroModeRules.NextShort(random, types, active, slots[finished]);
+            check(next >= 0 && slots[finished] != types[next] && !active.Contains(types[next]), "fresh task without duplicates");
+            slots[finished] = types[next];
+            check(slots.Length == 5 && slots.Distinct().Count() == 5, "preserve four other tasks through repeated refills");
+        }
+        check(HeroModeRules.NextShort(random, new[] { 3, 1, 2 }, new() { 1, 2 }, 3) == 0, "small maps reuse the only available type");
+        var all = Enum.GetValues<HeroPerk>();
+        var seen = new HashSet<HeroPerk>();
+        for (int interval = 1; interval <= 10; ++interval)
+        {
+            var slot = new HeroPerkSlot();
+            for (int i = 1; i <= 1200; i++)
+            {
+                bool ready = slot.Complete(i, interval, true);
+                check(ready == (i % interval == 0) && !slot.Complete(i, interval, true), "one draw per interval, ignore replays");
+                if (!ready) continue;
+                var old = slot.Held;
+                var next = slot.Draw(random, false, false, false, true);
+                seen.Add(next);
+                check(next != old && slot.Grant(next, i, true) && !slot.Grant(next, i + 1, true), "replace without stacking");
+                check(!slot.Spend(next, i - 1) && (old == null || !slot.Spend(old.Value, i)), "no stale spends");
+            }
+        }
+        check(all.Length == 7 && seen.SetEquals(all), "all seven perks can be earned");
+        foreach (var perk in all)
+        {
+            var slot = new HeroPerkSlot();
+            check(slot.Complete(1, 1, false) && slot.Grant(perk, 1, false), "one free slot");
+            for (int i = 2; i <= 35; i++)
+            {
+                var other = slot.Draw(random, true, true, true, false);
+                check(other != perk && other is not (HeroPerk.SpeedUp or HeroPerk.Sonar or HeroPerk.Laser or HeroPerk.Warp),
+                    "exclude held, active and unavailable perks");
+                check(!slot.Complete(i, 3, false) && !slot.Grant(other, i, false) && slot.Progress == 0 && slot.Held == perk,
+                    "overwrite off never replaces, accumulates or banks grants");
+            }
+            check(slot.Spend(perk, 1) && !slot.Spend(perk, 1) && !slot.Grant(perk, 1, false), "consume once");
+            check(!slot.Complete(36, 3, false) && !slot.Complete(37, 3, false) && slot.Complete(38, 3, false),
+                "count new tasks after spending");
+        }
+        var players = new (byte id, HeroKind? team, float distance, bool unavailable)[] {
+            (1, HeroKind.Super, .1f, false), (2, HeroKind.Evil, .3f, true), (3, HeroKind.Evil, 3.01f, false),
+            (4, HeroKind.Evil, 1f, false), (5, HeroKind.Evil, 3f, false), (6, null, .2f, false) };
+        check(HeroModeRules.Nearby(random, HeroKind.Super, 3, true, players) == 4 &&
+            HeroModeRules.Nearby(random, HeroKind.Super, .9f, false, players) == null, "nearest kill stop and no valid target");
+        check(Enumerable.Range(0, 100).Select(_ => HeroModeRules.Nearby(random, HeroKind.Super, 3, false, players))
+            .ToHashSet().SetEquals(new byte?[] { 4, 5 }), "random slow chooses only live nearby opponents");
+        Console.WriteLine("PASS Hero Mode: 5000 refills, 1-10 task intervals, seven unique perks, keep/overwrite, targeting and single spends");
+    }
+
+    private static void CheckAttacks(Action<bool, string> check)
+    {
+        var attacks = new HeroAttacks();
+        foreach (double delay in new[] { 0, .08, HeroAttacks.ClashSeconds })
+        {
+            attacks.Clear();
+            check(!attacks.TryClash(1, 2, 1, 5) && !attacks.TakeExpired(5 + delay, out _),
+                "the first hit waits through the inclusive clash window");
+            check(attacks.TryClash(2, 1, 1, 5 + delay), "mutual attacks show one pair of shields");
+            check(!attacks.TryClash(1, 2, 2, 5 + delay + .01) && !attacks.TryClash(2, 1, 2, 5 + delay + .02)
+                && !attacks.TakeExpired(6, out _), "neither attack or rapid repeat can kill after a clash");
+            check(!attacks.TryClash(2, 1, 1, 7) && !attacks.TakeExpired(8, out _), "a replay cannot revive an old hit");
+            check(!attacks.TryClash(2, 1, 3, 9) && attacks.TakeExpired(9.2, out var next) && next == (2, 1) &&
+                !attacks.TakeExpired(10, out _), "a later one-sided attack lands once");
+        }
+        attacks.Clear();
+        check(!attacks.TryClash(5, 7, 1, 1) && !attacks.TryClash(9, 7, 1, 1.01) &&
+            attacks.TryClash(7, 5, 1, 1.02), "another attacker cannot steal the reciprocal clash");
+        check(attacks.TakeExpired(1.2, out var third) && third == (9, 7) && !attacks.TakeExpired(1.2, out _),
+            "shields only stop the opposing pair");
+        attacks.Clear();
+        check(!attacks.TryClash(5, 7, 1, 1) && attacks.TryClash(7, 5, 1, 1.02) &&
+            !attacks.TryClash(5, 8, 2, 1.04) && attacks.TakeExpired(1.2, out var other) && other == (5, 8),
+            "a zero cooldown allows a new target after a clash");
+        attacks.Clear();
+        check(!attacks.TryClash(2, 3, 1, 1) && !attacks.TryClash(3, 4, 1, 1.01) &&
+            attacks.TakeExpired(1.151, out var first) && first == (2, 3) &&
+            attacks.TakeExpired(1.2, out var second) && second == (3, 4), "unrelated targets preserve timing and order");
+        attacks.Clear();
+        check(!attacks.TryClash(1, 2, 1, 0) && attacks.TakeExpired(.151, out var late) && late == (1, 2),
+            "a late response cannot shield an expired hit");
+        attacks.TryClash(1, 2, 2, 1);
+        attacks.Clear();
+        check(!attacks.TakeExpired(3, out _), "pending hits never cross matches");
     }
 }

@@ -37,7 +37,8 @@ public static class SonarmanVoiceHub
         var current = NebulaAPI.CurrentGame;
         bool inTaskPhase = AmongUsClient.Instance != null && AmongUsClient.Instance.GameState == InnerNet.InnerNetClient.GameStates.Started &&
             !HeroSpeechHost.IsPresent(MeetingHud.Instance) && !HeroSpeechHost.IsPresent(IntroCutscene.Instance) && !HeroSpeechHost.IsPresent(ExileController.Instance);
-        bool active = inTaskPhase && current?.LocalPlayer != null && current.GetAllPlayers().Any(p => p.Role?.GetAbility<Sonarman.Ability>()?.Scanning == true);
+        bool active = inTaskPhase && current?.LocalPlayer != null && current.GetAllPlayers().Any(p =>
+            p.Role?.GetAbility<Sonarman.Ability>()?.Scanning == true || p.Role?.GetAbility<HeroAbility>()?.PerkSonar?.Scanning == true);
         if (!active || current!.LocalPlayer.IsDead || current.LocalPlayer.IsDisconnected)
         { bridge?.Dispose(); bridge = null; return; }
         if (bridge == null && Now >= retryAt)

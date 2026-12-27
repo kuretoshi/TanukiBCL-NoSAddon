@@ -75,6 +75,20 @@ internal sealed class NGWordSabotage
 
     internal void Release(byte owner, int task) => round.Release(owner, task);
 
+    // Read the ship's own clock on each client. Queued and untimed sabotages have no timer.
+    internal (NGReward kind, int seconds) Countdown
+    {
+        get
+        {
+            if (round.Queued || round.Kind is not NGReward kind || kind == NGReward.Comms ||
+                !systems.TryGetValue(kind, out var type)) return default;
+            var system = SystemOnShip(type);
+            if (system?.TryCast<IActivatable>()?.IsActive != true) return default;
+            float remaining = system.TryCast<LifeSuppSystemType>()?.Countdown ?? system.TryCast<ICriticalSabotage>()?.Countdown ?? 0f;
+            return (kind, UnityEngine.Mathf.CeilToInt(remaining));
+        }
+    }
+
     internal byte? Update(bool inMeeting)
     {
         if (round.Kind is not NGReward kind || !systems.TryGetValue(kind, out var type)) return null;

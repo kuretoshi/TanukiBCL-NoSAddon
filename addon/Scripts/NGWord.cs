@@ -91,9 +91,17 @@ public sealed class NGWord : DefinedModifierTemplate, DefinedAllocatableModifier
     public static string EnsureTemplate() => NGWordSettings.Files.EnsureDefault();
     private static NGWordEntry[] LoadWords() => NGWordSettings.Files.Load();
     RuntimeModifier RuntimeAssignableGenerator<RuntimeModifier>.CreateInstance(Player player, int[] args) => new Instance(player, args);
+    private static readonly RemoteProcess<(Player player, int request)> EliminateRpc = new("TanukiNGModeEliminateV1", (data, _) =>
+    {
+        if (NGWordMode.Current != null && data.player.TryGetModifier<Instance>(out var instance))
+            instance.Die(data.request);
+    });
     private static readonly RemoteProcess<(Player player, int request)> HitRpc = new("TanukiNGWordHitV1", (data, _) =>
     {
-        if (data.player.TryGetModifier<Instance>(out var instance)) instance.Die(data.request);
+        if (!data.player.TryGetModifier<Instance>(out var instance)) return;
+        if (NGWordMode.Current is not { } mode) instance.Die(data.request);
+        else if (mode.ConfirmElimination(data.player, instance.Assignment, data.request))
+            EliminateRpc.Invoke(data);
     });
     private sealed record WordExtraDeadInfo(string Word) : Player.ExtraDeadInfo(AddonDeathStates.NGWord)
     {

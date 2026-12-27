@@ -89,13 +89,16 @@ try {
             }
         } finally { $path.Dispose() }
     }
-    $small = New-Object Drawing.Bitmap 256,256,([Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    # The wide team plates specify an export size. Square icons default to 256 px.
+    $width = if ($svg.DocumentElement.HasAttribute('data-width')) { [int]$svg.DocumentElement.GetAttribute('data-width') } else { 256 }
+    $height = if ($svg.DocumentElement.HasAttribute('data-height')) { [int]$svg.DocumentElement.GetAttribute('data-height') } else { 256 }
+    $small = New-Object Drawing.Bitmap $width,$height,([Drawing.Imaging.PixelFormat]::Format32bppArgb)
     $resize = [Drawing.Graphics]::FromImage($small)
     try {
         $resize.Clear([Drawing.Color]::Transparent)
         $resize.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
         $resize.PixelOffsetMode = [Drawing.Drawing2D.PixelOffsetMode]::HighQuality
-        $resize.DrawImage($bitmap,0,0,256,256)
+        $resize.DrawImage($bitmap,0,0,$width,$height)
         $small.Save($target,[Drawing.Imaging.ImageFormat]::Png)
     } finally { $resize.Dispose(); $small.Dispose() }
 } finally { $graphics.Dispose(); $bitmap.Dispose() }

@@ -19,7 +19,7 @@ internal sealed class NGWordPerks
     {
         VoiceRoleIcons.NGShuffle, VoiceRoleIcons.NGHint, VoiceRoleIcons.NGMeeting, VoiceRoleIcons.NGDiscard,
         VoiceRoleIcons.NGAddTask, VoiceRoleIcons.NGReactor, VoiceRoleIcons.NGComms, VoiceRoleIcons.NGOxygen,
-        VoiceRoleIcons.NGBurger, VoiceRoleIcons.NGRadio
+        VoiceRoleIcons.NGBurger, VoiceRoleIcons.NGRadio, VoiceRoleIcons.NGOkWord
     };
     private static readonly PerkDefinition[] Definitions =
     {
@@ -32,12 +32,14 @@ internal sealed class NGWordPerks
         new("tanukiNGComms", null, Icons[6], new UnityEngine.Color32(255, 96, 186, 255), null),
         new("tanukiNGOxygen", null, Icons[7], new UnityEngine.Color32(44, 225, 213, 255), null),
         new("tanukiNGBurger", null, Icons[8], new UnityEngine.Color32(255, 177, 39, 255), null),
-        new("tanukiNGRadio", null, Icons[9], new UnityEngine.Color32(94, 150, 255, 255), null)
+        new("tanukiNGRadio", null, Icons[9], new UnityEngine.Color32(94, 150, 255, 255), null),
+        new("tanukiNGOkWord", null, Icons[10], new UnityEngine.Color32(71, 236, 132, 255), null)
     };
 
     private readonly NGPerkSlots slots = new();
     private SimpleLifespan? lifetime;
     private PerkInstance? icon;
+    private NGPerkCount? counter;
     private NGWordMeetingButton? meetingButton;
     private float hintUntil;
     private NGReward? displayed;
@@ -84,7 +86,13 @@ internal sealed class NGWordPerks
             gui.GetAttribute(Virial.Text.AttributeAsset.DocumentTitle), "tanuki.ngMode.perksTitle")));
         section.Append(new MetaWidgetOld.VerticalMargin(0.1f));
         section.Append(Definitions, perk => new MetaWidgetOld.WrappedWidget(
-            perk.GetPerkImageWidget(true, overlay: () => perk.GetPerkWidget())), 5, -1, 0, 0.7f);
+            perk.GetPerkImageWidget(true, overlay: () => perk.GetPerkWidget())), 6, -1, 0, 0.7f);
+        section.Append(new MetaWidgetOld.VerticalMargin(0.2f));
+        section.Append(new MetaWidgetOld.WrappedWidget(gui.LocalizedText(Virial.Media.GUIAlignment.Left,
+            gui.GetAttribute(Virial.Text.AttributeAsset.DocumentTitle), "tanuki.heroMode.perksTitle")));
+        section.Append(new MetaWidgetOld.VerticalMargin(0.1f));
+        section.Append(HeroPerks.Definitions, perk => new MetaWidgetOld.WrappedWidget(
+            perk.GetPerkImageWidget(true, overlay: () => perk.GetPerkWidget())), 7, -1, 0, 0.7f);
 
         // Match the translated heading by key, independent of language and column count.
         // Older versions of NoS have no help columns, so the perks go at the end.
@@ -109,11 +117,18 @@ internal sealed class NGWordPerks
     internal static void Grant(Player player, NGReward kind, int task) => GrantRpc.Invoke((player, (byte)kind, task));
 
     internal static string Text(string key) => NebulaAPI.Language.Translate("tanuki.ngMode." + key);
+    internal static UnityEngine.Sprite SpriteFor(NGReward kind) => Icons[(int)kind].GetSprite();
+
+    private static void PlayUseSound(Player player)
+    {
+        if (player.AmOwner && Constants.ShouldPlaySfx()) Nebula.VanillaAsset.PlaySelectSE();
+    }
+
     private void Receive(Player player, NGReward kind, int task)
     {
         if (player.IsDead || player.IsDisconnected || !player.TryGetModifier<NGWord.Instance>(out var word) ||
             !slots.Grant(player.PlayerId, kind, task)) return;
-        if (kind == NGReward.Hint) word.Assignment.RevealHint(task);
+        if (kind == NGReward.Hint && word.Assignment.RevealHint(task)) PlayUseSound(player);
         if (!player.AmOwner) return;
         if (displayed != kind || kind == NGReward.Hint) Close();
         if (icon == null)
@@ -122,10 +137,14 @@ internal sealed class NGWordPerks
             displayed = kind;
             var lease = lifetime;
             icon = Definitions[(int)kind].Instantiate(lease);
-            if (kind != NGReward.Hint) icon?.SetAction(() =>
+            if (kind != NGReward.Hint && icon != null)
             {
-                if (!lease.IsDeadObject && NGWordMode.Current?.InMeeting == false && player.CanMove) Request(player, kind);
-            });
+                counter = new NGPerkCount(icon.Button.transform);
+                icon.SetAction(() =>
+                {
+                    if (!lease.IsDeadObject && NGWordMode.Current?.InMeeting == false && player.CanMove) Request(player, kind);
+                });
+            }
         }
         icon?.PlayFlashOnce();
         if (kind == NGReward.Hint)
@@ -138,13 +157,18 @@ internal sealed class NGWordPerks
         NGWordMode.Current?.Notify(string.Format(Text("earned"), Definitions[(int)kind].DisplayName, slots.Count(player.PlayerId)));
     }
 
-    private void UpdateCount(Player player, NGReward kind) =>
-        HeldText = string.Format(Text("held"), Definitions[(int)kind].DisplayName, slots.Count(player.PlayerId));
+    private void UpdateCount(Player player, NGReward kind)
+    {
+        int remaining = slots.Count(player.PlayerId);
+        counter?.Update(remaining);
+        HeldText = string.Format(Text("held"), Definitions[(int)kind].DisplayName, remaining);
+    }
 
     private bool Available(Player player, NGReward kind) =>
         !player.IsDead && !player.IsDisconnected && NGWordMode.Current?.CanUse(kind) == true &&
         slots.Next(player.PlayerId, kind) > 0 &&
-        player.TryGetModifier<NGWord.Instance>(out var word) && word.Assignment.Entry != null;
+        player.TryGetModifier<NGWord.Instance>(out var word) && word.Assignment.Entry != null &&
+        (kind != NGReward.OkWord || word.Assignment.OkSecondsLeft(UnityEngine.Time.unscaledTimeAsDouble) == 0);
 
     private void Request(Player player, NGReward kind)
     {
@@ -190,6 +214,7 @@ internal sealed class NGWordPerks
         lifetime?.Release();
         lifetime = null;
         icon = null;
+        counter = null;
         displayed = null;
         enabled = null;
         HeldText = "";
@@ -237,6 +262,8 @@ internal sealed class NGWordPerks
     {
         var game = NebulaAPI.CurrentGame;
         if (game?.GameMode is not NGWordMode mode || !slots.Spend(player.PlayerId, kind, task)) return;
+        // The host has accepted this use, including a sabotage queued during a meeting.
+        PlayUseSound(player);
         if (kind == NGReward.Discard)
         {
             if (displayed != NGReward.Hint) Close();
@@ -245,6 +272,8 @@ internal sealed class NGWordPerks
         }
         if (NGWordModeRules.IsSabotage(kind))
             mode.Sabotage.Track(player.PlayerId, kind, task, order.Length != 0);
+        if (kind == NGReward.OkWord && player.TryGetModifier<NGWord.Instance>(out var word))
+            word.Assignment.StartOkWord(UnityEngine.Time.unscaledTimeAsDouble, NGWordMode.OkSeconds);
         if (kind is NGReward.AddTask or NGReward.Burger or NGReward.Radio && order.Length == 1 && game.GetPlayer(order[0]) is { } target)
             mode.ApplyTarget(target, kind);
         if (kind == NGReward.Shuffle && order.Length >= 2)
@@ -262,5 +291,6 @@ internal sealed class NGWordPerks
         if (slots.Count(player.PlayerId) == 0) Close();
         else UpdateCount(player, kind);
         if (kind == NGReward.Meeting) mode.Notify("");
+        if (kind == NGReward.OkWord) mode.Notify(Text("okStarted"));
     }
 }

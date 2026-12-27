@@ -33,6 +33,7 @@ public static class VoiceRoleIcons
     public static readonly WrapSpriteLoader NGOxygen = new(() => Get(23));
     public static readonly WrapSpriteLoader NGBurger = new(() => Get(24));
     public static readonly WrapSpriteLoader NGRadio = new(() => Get(25));
+    public static readonly WrapSpriteLoader NGOkWord = new(() => Get(26));
     public static Sprite InterviewerSprite => Get(6);
     public static Sprite VoiceJammingerSprite => Get(7);
     public static Sprite DyingVoiceSprite => Get(9);
@@ -46,20 +47,25 @@ public static class VoiceRoleIcons
         "Interviewer", "VoiceJamminger", "VoiceStone", "DyingVoiceMessage",
         "MegaphoneLaser", "PortableMegaphone", "WallEar", "ParrotTrainer", "Sonarman", "HeroWardrobe",
         "NGShuffle", "NGHint", "NGMeeting", "NGDiscard",
-        "NGAddTask", "NGReactor", "NGComms", "NGOxygen", "NGBurger", "NGRadio" };
+        "NGAddTask", "NGReactor", "NGComms", "NGOxygen", "NGBurger", "NGRadio", "NGOkWord" };
     private static readonly Sprite?[] Cache = new Sprite?[Names.Length];
     private static readonly float[] CanvasWidths = {
         256f / 175f, 256f / 175f, 256f / 175f, 256f / 175f, 256f / 175f, 256f / 175f,
         256f / 200f, 128f / 85f, 96f / 75f, 256f / 200f,
         256f / 175f, 256f / 175f, 1f, 1f, 256f / 175f, 256f / 175f,
         1.46f, 1.46f, 1.46f, 1.46f,
-        1.46f, 1.46f, 1.46f, 1.46f, 1.46f, 1.46f
+        1.46f, 1.46f, 1.46f, 1.46f, 1.46f, 1.46f, 1.46f
     };
 
     private static Sprite Get(int index)
     {
         if (Cache[index] != null) return Cache[index]!;
         string resource = "RoleIcons/" + Names[index] + ".png";
+        return Cache[index] = Load(resource, CanvasWidths[index]);
+    }
+
+    internal static Sprite Load(string resource, float width)
+    {
         using var stream = Virial.NebulaAPI.GetAddon("tanuki.bcl.roles")?.GetResource(resource)?.AsStream()
             ?? throw new FileNotFoundException("Missing role icon: " + resource);
         using var bytes = new MemoryStream();
@@ -68,8 +74,7 @@ public static class VoiceRoleIcons
         { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
         GraphicsHelper.LoadImage(texture, bytes.ToArray(), false);
         // Preserve each previous icon canvas so HUD buttons and map markers retain their size.
-        Cache[index] = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height),
-            new Vector2(.5f, .5f), texture.width / CanvasWidths[index]);
-        return Cache[index]!;
+        return Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height),
+            new Vector2(.5f, .5f), texture.width / width);
     }
 }

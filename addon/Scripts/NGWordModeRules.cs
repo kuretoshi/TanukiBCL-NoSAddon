@@ -4,7 +4,8 @@ using System.Globalization;
 
 namespace TanukiBCL.Roles;
 
-internal enum NGReward : byte { Shuffle, Hint, Meeting, Discard, AddTask, Reactor, Comms, Oxygen, Burger, Radio }
+internal enum NGReward : byte { Shuffle, Hint, Meeting, Discard, AddTask, Reactor, Comms, Oxygen, Burger, Radio, OkWord }
+internal enum NGWordHit { Ignore, Eliminate, Win }
 
 internal static class NGWordModeRules
 {
@@ -21,6 +22,7 @@ internal static class NGWordModeRules
         if (oxygen) pool.Add(NGReward.Oxygen);
         if (burger) pool.Add(NGReward.Burger);
         pool.Add(NGReward.Radio);
+        pool.Add(NGReward.OkWord);
         return pool.ToArray();
     }
 
@@ -55,7 +57,7 @@ internal static class NGWordModeRules
         CanDiscard(held) && held != incoming;
 
     public static bool CanUse(NGReward kind, bool inMeeting, bool discussingOrVoting) =>
-        kind <= NGReward.Radio && kind != NGReward.Hint && (!inMeeting || (discussingOrVoting && kind != NGReward.Meeting));
+        kind <= NGReward.OkWord && kind != NGReward.Hint && (!inMeeting || (discussingOrVoting && kind != NGReward.Meeting));
 
     // Rotate the words around a randomly ordered circle. Only the player IDs
     // travel over the wire. Even in a two-player game nobody keeps their slot.
@@ -86,6 +88,8 @@ internal sealed class NGWordAssignment
     public bool Used { get; set; }
     public bool CanHint => Entry != null && (Hint?.Length ?? 0) < Entry.Display.Length;
     private int lastHintTask;
+    private double okUntil;
+    private bool resolved;
 
     public NGWordAssignment(int[] args)
     {
@@ -103,12 +107,34 @@ internal sealed class NGWordAssignment
         return true;
     }
 
+    // Both the microphone owner and the host may report the same speech job.
+    // Advance its ID on activation so an older recognition cannot earn a win.
+    private void RestartRecognition()
+    {
+        Request = Request == int.MaxValue ? 1 : Request + 1;
+        Used = false;
+        resolved = false;
+    }
+
+    public int OkSecondsLeft(double now) => (int)Math.Ceiling(Math.Max(0, okUntil - now));
+
+    public void StartOkWord(double now, int seconds)
+    {
+        okUntil = now + seconds;
+        RestartRecognition();
+    }
+
+    public NGWordHit ResolveHit(int request, double now)
+    {
+        if (resolved || Entry == null || request != Request) return NGWordHit.Ignore;
+        resolved = Used = true;
+        return now < okUntil ? NGWordHit.Win : NGWordHit.Eliminate;
+    }
+
     public void Redeal(NGWordEntry word)
     {
         Entry = word;
-        // Discard delayed recognition and hit messages for the previous word.
-        Request = Request == int.MaxValue ? 1 : Request + 1;
-        Used = false;
+        RestartRecognition();
         Hint = null;
     }
 }
@@ -145,6 +171,11 @@ internal sealed class NGWordProgress
 
     // The host can see a completion before the target's task count sync arrives.
     public int Total(byte id, int reported) => Math.Max(reported, required.GetValueOrDefault(id));
+    public (int total, int completed) Personal(byte id, int reported, int done)
+    {
+        int total = Math.Max(0, Total(id, reported));
+        return (total, Math.Clamp(done, 0, total));
+    }
     public void AddTask(byte id, int reported) => required[id] = Total(id, reported) + 1;
 
     // Returns whether the completion grants a perk. Jammed completions still
@@ -255,7 +286,7 @@ internal sealed class NGPerkSlots
 
     public bool Grant(byte id, NGReward kind, int task)
     {
-        if (kind > NGReward.Radio || task <= latest.GetValueOrDefault(id)) return false;
+        if (kind > NGReward.OkWord || task <= latest.GetValueOrDefault(id)) return false;
         latest[id] = task;
         if (held.TryGetValue(id, out var slot) && NGWordModeRules.ShouldReplace(slot.kind, kind)) held.Remove(id);
         if (kind == NGReward.Hint) return true;

@@ -21,17 +21,19 @@ public sealed class NGWordMode : AbstractModuleContainer, IGameModeModule, IGame
 {
     private static GameModeDefinition definition = null!;
     private static IntegerConfiguration longTasks = null!, burgerSeconds = null!;
-    private static IntegerConfiguration radioSeconds = null!, radioWords = null!;
+    private static IntegerConfiguration radioSeconds = null!, radioWords = null!, okSeconds = null!;
+    internal static int OkSeconds => (int)okSeconds;
     internal static int RadioWords => (int)radioWords;
     private static BoolConfiguration playerInput = null!;
-    private static GameEnd taskWin = null!, survivorWin = null!, sabotageWin = null!, draw = null!;
-    private static CommunicableTextTag taskReason = null!, survivorReason = null!, sabotageReason = null!;
+    private static GameEnd taskWin = null!, survivorWin = null!, sabotageWin = null!, okWin = null!, draw = null!;
+    private static CommunicableTextTag taskReason = null!, survivorReason = null!, sabotageReason = null!, okReason = null!;
     private readonly NGWordProgress progress = new();
     private bool started, meeting;
     private byte? winner;
     internal NGWordPerks Perks { get; } = new();
     internal NGWordSabotage Sabotage { get; } = new();
     internal NGWordTasks Tasks { get; } = new();
+    private readonly PerkCountdowns countdowns = new();
     private NGReward[] buttons = Array.Empty<NGReward>();
     private (Player player, int task)? requestedMeeting;
     private string notice = "";
@@ -83,19 +85,23 @@ public sealed class NGWordMode : AbstractModuleContainer, IGameModeModule, IGame
             burgerSeconds = config.Configuration("options.tanukiNGMode.burgerSeconds", (5, 120), 30);
             radioSeconds = config.Configuration("options.tanukiNGMode.radioSeconds", (5, 180), 60);
             radioWords = config.Configuration("options.tanukiNGMode.radioWords", (10, 20), 10);
+            okSeconds = config.Configuration("options.tanukiNGMode.okSeconds", (5, 60), 10);
             playerInput = config.Configuration("options.tanukiNGMode.playerInput", false);
             config.Holder("options.tanukiNGMode", new[] { ConfigurationTab.Settings }, new[] { definition })
                 .AppendConfiguration(SoloTestLobby.Option(definition, "options.tanukiNGMode.dummies"))
                 .AppendConfiguration(longTasks).AppendConfiguration(burgerSeconds)
-                .AppendConfiguration(radioSeconds).AppendConfiguration(radioWords).AppendConfiguration(playerInput)
+                .AppendConfiguration(radioSeconds).AppendConfiguration(radioWords)
+                .AppendConfiguration(okSeconds).AppendConfiguration(playerInput)
                 .AppendConfiguration(NGWordSettings.Option()).AddTags(AddonRoleTag.Tag);
             taskWin = preprocessor.CreateEnd("tanukiNGTasks", new Virial.Color(91, 219, 206));
             survivorWin = preprocessor.CreateEnd("tanukiNGSurvivor", new Virial.Color(245, 140, 70));
             sabotageWin = preprocessor.CreateEnd("tanukiNGSabotage", new Virial.Color(255, 95, 63));
+            okWin = preprocessor.CreateEnd("tanukiNGOkWord", new Virial.Color(71, 236, 132));
             draw = preprocessor.CreateEnd("tanukiNGDraw", Virial.Color.White);
             taskReason = preprocessor.RegisterCommunicableText("end.detail.tanukiNGMode.tasks");
             survivorReason = preprocessor.RegisterCommunicableText("end.detail.tanukiNGMode.survivor");
             sabotageReason = preprocessor.RegisterCommunicableText("end.detail.tanukiNGMode.sabotage");
+            okReason = preprocessor.RegisterCommunicableText("end.detail.tanukiNGMode.okWord");
         });
     }
 
@@ -128,8 +134,14 @@ public sealed class NGWordMode : AbstractModuleContainer, IGameModeModule, IGame
     private void UpdatePerks(GameUpdateEvent ev)
     {
         if (!started) return;
-        Tasks.Update(ev.Game.LocalPlayer, ev.DeltaTime, InMeeting || HeroSpeechHost.IsPresent(ExileController.Instance));
-        Perks.Update(ev.Game.LocalPlayer);
+        var player = ev.Game.LocalPlayer;
+        bool paused = InMeeting || HeroSpeechHost.IsPresent(ExileController.Instance);
+        Tasks.Update(player, ev.DeltaTime, paused);
+        Perks.Update(player);
+        if (player.IsDead || player.IsDisconnected || winner.HasValue) { countdowns.Close(); return; }
+        int ok = player.TryGetModifier<NGWord.Instance>(out var word)
+            ? word.Assignment.OkSecondsLeft(UnityEngine.Time.unscaledTimeAsDouble) : 0;
+        countdowns.Update(ok, Tasks.Countdown, paused, Sabotage.Countdown);
     }
 
     private void TaskText(PlayerTaskTextLocalEvent ev)
@@ -138,6 +150,9 @@ public sealed class NGWordMode : AbstractModuleContainer, IGameModeModule, IGame
     }
 
     private static int ReportedTasks(Player player) => SoloTestLobby.IsDummy(player) ? 0 : player.Tasks.CurrentTasks;
+
+    internal (int total, int completed) LocalProgress(Player player) =>
+        progress.Personal(player.PlayerId, player.Tasks.CurrentTasks, player.Tasks.CurrentCompleted);
 
     internal byte? PickTarget(Player caller, NGReward kind) => NGWordModeRules.Target(Random.Shared,
         caller.PlayerId, kind == NGReward.AddTask, NebulaAPI.CurrentGame!.GetAllPlayers().Select(p =>
@@ -158,7 +173,10 @@ public sealed class NGWordMode : AbstractModuleContainer, IGameModeModule, IGame
         started = false;
         Tasks.Close();
         Perks.Close();
+        countdowns.Close();
     }
+
+    void IGameOperator.OnReleased() => countdowns.Close();
 
     [OnlyHost]
     private void OnTask(PlayerTaskCompleteEvent ev)
@@ -168,6 +186,21 @@ public sealed class NGWordMode : AbstractModuleContainer, IGameModeModule, IGame
             player.Tasks.CurrentTasks, ev.IsVirtualTask, player.IsDead, player.IsDisconnected, Sabotage.CommsActive)) return;
         bool canHint = player.TryGetModifier<NGWord.Instance>(out var word) && word.Assignment.CanHint;
         NGWordPerks.Grant(player, NGWordModeRules.Draw(Random.Shared, buttons, canHint), player.Tasks.CurrentCompleted);
+    }
+
+    // Only the host decides which side of the deadline a recognition landed on.
+    internal bool ConfirmElimination(Player player, NGWordAssignment word, int request)
+    {
+        if (!AmongUsClient.Instance.AmHost || !started || winner.HasValue || progress.Finisher.HasValue ||
+            player.IsDead || player.IsDisconnected || NGWordSubmission.Waiting) return false;
+        var hit = word.ResolveHit(request, UnityEngine.Time.unscaledTimeAsDouble);
+        if (hit == NGWordHit.Eliminate) return true;
+        if (hit == NGWordHit.Win)
+        {
+            winner = player.PlayerId;
+            NebulaAPI.CurrentGame!.TriggerGameEnd(okWin, GameEndReason.Situation);
+        }
+        return false;
     }
 
     private void CheckEnd(GameUpdateEvent ev)
@@ -198,10 +231,10 @@ public sealed class NGWordMode : AbstractModuleContainer, IGameModeModule, IGame
 
     private void CheckWin(PlayerCheckWinEvent ev)
     {
-        if (ev.GameEnd != taskWin && ev.GameEnd != survivorWin && ev.GameEnd != sabotageWin) return;
+        if (ev.GameEnd != taskWin && ev.GameEnd != survivorWin && ev.GameEnd != sabotageWin && ev.GameEnd != okWin) return;
         if (ev.SetWinIf(ev.Player.PlayerId == winner && !ev.Player.IsDisconnected))
             ev.Recorder.AddReason(ev.Player.PlayerId, ev.GameEnd == taskWin ? taskReason :
-                ev.GameEnd == sabotageWin ? sabotageReason : survivorReason);
+                ev.GameEnd == sabotageWin ? sabotageReason : ev.GameEnd == okWin ? okReason : survivorReason);
     }
 
     // Voting finishes the discussion. It cannot eliminate an opponent.

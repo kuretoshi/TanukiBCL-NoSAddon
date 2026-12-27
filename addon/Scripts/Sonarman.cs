@@ -50,9 +50,12 @@ public sealed class Sonarman : DefinedSingleAbilityRoleTemplate<Sonarman.Ability
         private bool Eligible => !MyPlayer.IsDead && !MyPlayer.IsDisconnected && AmongUsClient.Instance != null &&
             AmongUsClient.Instance.GameState == InnerNet.InnerNetClient.GameStates.Started &&
             !HeroSpeechHost.IsPresent(MeetingHud.Instance) && !HeroSpeechHost.IsPresent(IntroCutscene.Instance) && !HeroSpeechHost.IsPresent(ExileController.Instance);
-        public Ability(Player player) : base(player)
+        private readonly bool perk;
+        internal int SecondsLeft => Scanning ? (int)Math.Ceiling(state.Remaining(Now)) : 0;
+        public Ability(Player player, bool perk = false) : base(player)
         {
-            if (!AmOwner) return;
+            this.perk = perk;
+            if (!AmOwner || perk) return;
             button = NebulaAPI.Modules.AbilityButton(this,player,VirtualKeyInput.FixedAbility,Cooldown,
                 "tanukiSonarman.scan",VoiceRoleIcons.Sonarman,_ => Eligible && MyPlayer.CanMove && !state.Running && Now >= state.ReadyAt,_ => !MyPlayer.IsDead);
             button.EffectTimer = new HeroTransformTimer(() => state.Remaining(Now),() => Math.Max(.1,state.Ends-state.Started),() => Scanning);
@@ -61,7 +64,8 @@ public sealed class Sonarman : DefinedSingleAbilityRoleTemplate<Sonarman.Ability
         }
         internal void Start(int sequence)
         {
-            if (!Eligible || !state.Activate(sequence,Now,Duration,Cooldown,SweepTime)) return;
+            if (perk && state.Running && !state.Active(Now)) Stop();
+            if (!Eligible || !state.Activate(sequence,Now,Duration,perk ? 0f : (float)Cooldown,SweepTime)) return;
             Array.Clear(seen,0,seen.Length); Array.Clear(hostSeen,0,hostSeen.Length);
             if (!AmOwner) return;
             foreach (var player in NebulaAPI.CurrentGame!.GetAllPlayers())

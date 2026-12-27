@@ -50,8 +50,14 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
     private bool Alive => !MyPlayer.IsDead && !MyPlayer.IsDisconnected;
     private bool Eligible => Alive && !HeroSpeechHost.IsPresent(MeetingHud.Instance) && !HeroSpeechHost.IsPresent(ExileController.Instance) &&
         AmongUsClient.Instance != null && AmongUsClient.Instance.GameState == InnerNet.InnerNetClient.GameStates.Started;
-    private bool Transformed => state.Active && Eligible && state.Remaining(Now) > 0;
-    private bool CanUseKill => Eligible && HeroTransformState.AllowsKill(kind, Transformed, settings.CanKillBeforeTransform, heroMode);
+    internal bool Transformed => state.Active && Eligible && state.Remaining(Now) > 0;
+    private int attackSequence;
+    internal Sonarman.Ability? PerkSonar { get; }
+    internal MegaphoneBazooka.Ability? PerkLaser { get; }
+    private bool ShowKill => Eligible && HeroTransformState.AllowsKill(kind, Transformed, settings.CanKillBeforeTransform, heroMode);
+    internal bool CanUseKill => ShowKill && (!heroMode || (PerkLaser?.Busy != true &&
+        HeroMode.Current?.Perks.KillStopped(MyPlayer.PlayerId) != true));
+    bool IPlayerAbility.BlockUsingUtility => PerkLaser?.Busy == true;
     public bool SpeechEligible => Eligible;
     public object SpeechJob => new { playerId = MyPlayer.PlayerId, kind = "hero", request = state.Waiting ? armedSequence : 0,
         expires = state.Waiting ? speechExpiry : 0, words = speechWords };
@@ -65,6 +71,11 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
     {
         this.kind = kind; this.settings = settings; armedCostume = HeroCostumeSelection.Default(kind);
         heroMode = HeroMode.IsSelected;
+        if (heroMode)
+        {
+            PerkSonar = new Sonarman.Ability(player, true).Register(this);
+            PerkLaser = new MegaphoneBazooka.Ability(player, true).Register(this);
+        }
         if (!AmOwner) return;
         var icon = kind == HeroKind.Super ? HeroVisual.SuperTransformIcon : HeroVisual.EvilTransformIcon;
         float cooldown = heroMode ? HeroMode.Cooldown(kind) : settings.Cooldown;
@@ -81,7 +92,7 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
         killButton = NebulaAPI.Modules.KillButton(this, player, true, VirtualKeyInput.Kill, settings.KillCooldown,
             kind == HeroKind.Super ? "tanukiHero.justice" : "kill", ModAbilityButton.LabelType.Impostor, null, Kill,
             CanTarget,
-            _ => CanUseKill && player.CanMove, _ => CanUseKill);
+            _ => CanUseKill && player.CanMove, _ => ShowKill);
     }
     private void Arm()
     {
@@ -145,7 +156,9 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
     {
         if (!CanUseKill || target.IsDead || target.IsDisconnected || target.PlayerId == MyPlayer.PlayerId) return;
         if (!CanTarget(target)) return;
-        if (!heroMode && HeroTransformState.Misfires(kind, target.Role.Role.Category == RoleCategory.CrewmateRole))
+        if (heroMode)
+            HeroMode.RequestAttack(MyPlayer, target, ++attackSequence);
+        else if (HeroTransformState.Misfires(kind, target.Role.Role.Category == RoleCategory.CrewmateRole))
             MyPlayer.Suicide(PlayerStates.Misfired, null, KillParameter.NormalKill);
         else
             MyPlayer.MurderPlayer(target, kind == HeroKind.Super ? AddonDeathStates.SuperHero : AddonDeathStates.EvilHero,
@@ -158,7 +171,12 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
         HeroKind? killer = HeroMode.KindOf(ev.Killer);
         if (heroMode)
         {
-            if (!HeroModeRules.Opponents(kind, killer) || ev.Killer.Role.GetAbility<HeroAbility>()?.Transformed != true)
+            var attacker = ev.Killer.Role.GetAbility<HeroAbility>();
+            bool valid = ev.PlayerState == AddonDeathStates.MegaphoneLaser
+                ? attacker?.PerkLaser?.Firing == true
+                : HeroMode.IsResolving(ev.Killer, MyPlayer) || attacker?.CanUseKill == true;
+            if (!HeroModeRules.Opponents(kind, killer) || !valid ||
+                (Transformed && ev.Result == KillResult.Kill && HeroMode.Current?.Perks.TryShield(MyPlayer) == true))
                 ev.Result = KillResult.ObviousGuard;
             return;
         }
@@ -189,6 +207,7 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
     }
     private void Finish(bool failed = false)
     {
+        if (heroMode) HeroMode.Current?.Perks.EndBoost(MyPlayer);
         RestoreName();
         HeroTransformBroadcast.Remove(MyPlayer.PlayerId);
         state.Clear();

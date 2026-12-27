@@ -17,18 +17,30 @@ internal sealed class NGWordTasks
     private BurgerMinigame? prefab;
     private BurgerMinigame? openBurger;
     private readonly NGTaskTimer timer = new();
+    internal (NGReward kind, int seconds) Countdown => (timer.Kind, Mathf.CeilToInt(timer.Remaining));
     internal NGWordRadio Radio { get; } = new();
 
     internal static void Initialize()
     {
         NGWordRadio.Initialize();
         var harmony = new Harmony("tanuki.bcl.roles.ngTasks");
+        // Feed NoS's own progress bar without replacing its visibility, comms or animation logic.
+        harmony.Patch(AccessTools.Method(typeof(Nebula.Roles.Crewmate.CrewmateGameRule), "GetCurrentTaskState"),
+            prefix: new HarmonyMethod(typeof(NGWordTasks), nameof(LocalTaskProgress)));
         harmony.Patch(AccessTools.Method(typeof(global::Console), nameof(global::Console.Use)),
             prefix: new HarmonyMethod(typeof(NGWordTasks), nameof(UseConsole)));
         harmony.Patch(AccessTools.Method(typeof(NormalPlayerTask), nameof(NormalPlayerTask.NextStep)),
             prefix: new HarmonyMethod(typeof(NGWordTasks), nameof(BeforeStep)));
         harmony.Patch(AccessTools.PropertyGetter(typeof(PlayerControl), nameof(PlayerControl.CanMove)),
             postfix: new HarmonyMethod(typeof(NGWordTasks), nameof(CanMove)));
+    }
+
+    private static bool LocalTaskProgress(ref int quota, ref int completed)
+    {
+        if (NGWordMode.Current is not { } mode || Virial.NebulaAPI.CurrentGame?.LocalPlayer is not { } player)
+            return true;
+        (quota, completed) = mode.LocalProgress(player);
+        return false;
     }
 
     internal bool LoadMap()
@@ -90,7 +102,7 @@ internal sealed class NGWordTasks
         else if (!timer.Active && Minigame.Instance != null && LongTask(Minigame.Instance.MyNormTask))
             Minigame.Instance.ForceClose();
         timer.Start(kind, seconds);
-        NGWordMode.Current?.Notify(string.Format(TimeLabel, seconds));
+        NGWordMode.Current?.Notify(NGWordPerks.Text(kind == NGReward.Radio ? "radioStarted" : "burgerStarted"));
     }
 
     internal void Update(Player player, float seconds, bool paused)

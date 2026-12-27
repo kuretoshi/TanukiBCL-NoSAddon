@@ -11,13 +11,11 @@ internal sealed class NGWordMeetingButton : IDisposable
     private readonly GameObject root;
     private readonly SpriteRenderer icon;
     private readonly TextMeshPro label;
-    private readonly string name;
-    private int count;
+    private readonly NGPerkCount counter;
     private bool usable, hovered;
 
     public NGWordMeetingButton(Transform parent, Sprite sprite, string name, Action click)
     {
-        this.name = name;
         root = new GameObject("TanukiNGAbility") { layer = LayerMask.NameToLayer("UI") };
         root.transform.SetParent(parent, false);
         root.transform.localPosition = new Vector3(-3.35f, 2.42f, -30f);
@@ -41,6 +39,8 @@ internal sealed class NGWordMeetingButton : IDisposable
         label.enableAutoSizing = true;
         label.fontSizeMin = .8f;
         label.fontSizeMax = 1.35f;
+        label.text = name;
+        counter = new NGPerkCount(root.transform);
     }
 
     public void Update(bool available, int remaining)
@@ -49,9 +49,7 @@ internal sealed class NGWordMeetingButton : IDisposable
         usable = available;
         icon.color = !usable ? Color.gray : hovered ? new Color(.55f, 1f, 1f) : Color.white;
         label.color = usable ? Color.white : Color.gray;
-        if (count == remaining) return;
-        count = remaining;
-        label.text = name + " ×" + count;
+        counter.Update(remaining);
     }
 
     public void Dispose()
