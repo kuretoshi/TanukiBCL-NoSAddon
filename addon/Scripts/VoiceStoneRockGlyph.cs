@@ -77,11 +77,35 @@ internal sealed class VoiceStoneRockGlyph : IDisposable
             camera.cullingMask = 1 << layer; camera.allowHDR = false; camera.allowMSAA = false;
             target = RenderTexture.GetTemporary(size, size, 16, RenderTextureFormat.ARGB32);
             camera.targetTexture = target; camera.Render();
-            root.SetActive(false);
             RenderTexture.active = target;
             readback = new Texture2D(size, size, TextureFormat.RGBA32, false, true);
             readback.ReadPixels(new Rect(0, 0, size, size), 0, 0); readback.Apply();
-            var source = readback.GetPixels32();
+            var source = readback.GetPixels32().ToArray();
+            // The player's TMP renderer can be masked while a menu is open.
+            // Use the glyph selected by TMP (including its Japanese fallback font)
+            // when the camera did not draw it. Only read the single glyph's UVs.
+            bool visible = false;
+            for (int i = 0; i < source.Length && !visible; i++) visible = source[i].a >= 128;
+            if (!visible && text.textInfo.characterCount == 1)
+            {
+                var info = text.textInfo.characterInfo[0];
+                var glyph = info.textElement.glyph;
+                var atlas = info.fontAsset.atlasTextures[glyph.atlasIndex];
+                var rect = glyph.glyphRect;
+                const int border = 8;
+                float w = rect.width / (float)atlas.width, h = rect.height / (float)atlas.height;
+                float pad = border / (float)(size - 2 * border);
+                Graphics.Blit(atlas, target, new Vector2(w, h) * (1 + 2 * pad),
+                    new Vector2(rect.x / (float)atlas.width - w * pad, rect.y / (float)atlas.height - h * pad));
+                RenderTexture.active = target;
+                readback.ReadPixels(new Rect(0, 0, size, size), 0, 0, false);
+                source = readback.GetPixels32().ToArray();
+                // Exclude adjacent atlas cells and keep the bevel clear of the texture edge.
+                for (int y = 0; y < size; y++)
+                    for (int x = 0; x < size; x++)
+                        if (x < border || y < border || x >= size - border || y >= size - border)
+                            source[x + size * y] = default;
+            }
             var alpha = new byte[size * size];
             int left = size, right = -1, bottom = size, top = -1;
             for (int i = 0; i < alpha.Length; i++)
@@ -109,6 +133,7 @@ internal sealed class VoiceStoneRockGlyph : IDisposable
             if (target != null) RenderTexture.ReleaseTemporary(target);
             if (readback != null) UnityEngine.Object.Destroy(readback);
             if (material != null) UnityEngine.Object.Destroy(material);
+            root.SetActive(false);
             UnityEngine.Object.Destroy(root);
         }
     }

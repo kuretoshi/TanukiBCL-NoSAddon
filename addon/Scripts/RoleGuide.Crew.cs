@@ -20,8 +20,8 @@ internal sealed partial class RoleGuide
         Cue("megaphone.hear", 4.3f, success: true);
 
         Scene("megaphone.battery", 7);
-        Art(VoiceRoleIcons.PortableMegaphone, -1.85f, 0, .85f, 0, 3);
-        Crew(WhiteCrew, -1.85f, at: 3);
+        Crew(WhiteCrew, -1.85f);
+        Art(VoiceRoleIcons.PortableMegaphone, -1.85f, .49f, .39f, 0, 3);
         Gauge();
         Label("megaphone.charge", .66f, .44f, Muted);
         for (int i = 0; i < 6; i++) Box(-.6f + .28f * i, 0, .245f, .22f, Gold, 0, 3 - i * .41f);
@@ -34,7 +34,7 @@ internal sealed partial class RoleGuide
     internal void Interview()
     {
         Scene("interview.sight", 6.5f);
-        Art(VoiceRoleIcons.Interviewer, -1.94f, 0, .76f);
+        Crew(WhiteCrew, -2.32f).RunTo(new(-1.94f, 0), .45f);
         Wall(.6f);
         Label("interview.visible", -.59f, .48f, Green);
         Label("interview.hidden", 1.65f, .48f, Red);
@@ -48,7 +48,7 @@ internal sealed partial class RoleGuide
         Cue("interview.skip", 3.35f, success: false);
 
         Scene("interview.meeting", 6.2f);
-        Art(VoiceRoleIcons.Interviewer, 0, 0, .8f);
+        Crew(WhiteCrew, 0);
         Crew(BlueCrew, -1.95f);
         Crew(YellowCrew, 1.95f, left: true);
         Voice(0, .53f, 1.65f, 6, Blue);
@@ -133,26 +133,30 @@ internal sealed partial class RoleGuide
 
     internal void Sonar()
     {
-        const float x = -.86f, blue = 2.01f, period = 3, speak = 1.95f;
+        const float entry = -1.54f, x = -.86f, walk = .65f, blue = 2.01f, period = 3, speak = 1.95f;
         float hit = period * (1 + (float)SonarmanRound.Bearing(blue - x, 0));
         Scene("sonar.direction", 3 * period);
         Wall(.53f);
         Crew(BlueCrew, blue, left: true);
         Voice(1.49f, .05f, speak, hit + 1, Blue);
-        Art(Radar.Face, x, 0, Radar.Width);
-        var scan = Art(Radar.Sweep, x, 0, Radar.Width);
+        // Keep every radar layer centred on the walking player. The first pass
+        // over blue is silent, and the second pass still uses the live bearing.
+        Art(Radar.Face, entry, 0, Radar.Width).MoveTo(new(x, 0), walk, Easing.Linear);
+        var scan = Art(Radar.Sweep, entry, 0, Radar.Width);
+        scan.MoveTo(new(x, 0), walk, Easing.Linear).At(At(0));
         scan.Rotation.Initial = SonarmanVisual.Angle(0);
         for (int turn = 0; turn < 3; turn++)
         {
             float at = turn * period, time = System.Math.Min(period, duration - at);
             scan.RotateTo(SonarmanVisual.Angle(turn + time / period), time, Easing.Linear);
-            var wave = lib.Image(Radar.Wave, new(x, 0), Radar.Width);
+            var wave = lib.Image(Radar.Wave, new(turn == 0 ? entry : x, 0), Radar.Width);
             Animation.Add(wave);
+            if (turn == 0) wave.At(At(0)).MoveTo(new(x, 0), walk, Easing.Linear);
             wave.Scale.Initial = SonarmanVisual.WaveSize(0);
             wave.Hidden().At(At(at)).FadeIn(.05f).FadeOut(time - .05f);
             wave.At(At(at)).ScaleTo(SonarmanVisual.WaveSize(time / period), time, Easing.Linear);
         }
-        Crew(WhiteCrew, x);
+        Crew(WhiteCrew, entry).RunTo(new(x, 0), walk);
         var signal = lib.Image(Radar.Signal, new(x + Radar.Rim, 0), Radar.Width);
         Animation.Add(signal);
         signal.Hidden().At(At(hit)).Show().At(At(hit + period)).Hide();

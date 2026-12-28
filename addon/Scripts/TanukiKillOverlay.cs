@@ -110,6 +110,17 @@ internal sealed class KillStage : KillMotion
     private static readonly WrapSpriteLoader Sheet = VoiceRoleIcons.Cached("KillEffects.png", 3);
     private static readonly WrapSpriteLoader SpeechSheet = VoiceRoleIcons.Cached("NGWordKill.png", 2);
     private static readonly Sprite?[] Cells = new Sprite?[(int)Part.Killer];
+
+    // The role dictionary uses the same cells without creating a kill overlay.
+    internal static Sprite EffectSprite(Part part)
+    {
+        int i = (int)part;
+        if (!VoiceRoleIcons.IsAlive(Cells[i]))
+            Cells[i] = Sprite.Create(Sheet.GetSprite().texture, new Rect((i % 3) * 256, (2 - i / 3) * 256, 256, 256),
+                new Vector2(.5f, .5f), 256f);
+        return Cells[i]!;
+    }
+
     private static AudioClip? hitchSound, landingSound;
     private static AudioClip? silent;
     private readonly KillOverlay overlay;
@@ -138,11 +149,7 @@ internal sealed class KillStage : KillMotion
         this.overlay = overlay;
         this.attack = attack;
         root.gameObject.AddComponent<SortingGroup>().sortingOrder = 3000;
-        var texture = Sheet.GetSprite().texture;
-        for (int i = 0; i < (int)Part.Bubble; i++)
-            if (!VoiceRoleIcons.IsAlive(Cells[i]))
-                Cells[i] = Sprite.Create(texture, new Rect((i % 3) * 256, (2 - i / 3) * 256, 256, 256),
-                    new Vector2(.5f, .5f), 256f);
+        for (int i = 0; i < (int)Part.Bubble; i++) EffectSprite((Part)i);
         // A full-body transformation replaces the outfit only on the map.
         // Capture it before death handlers have a chance to restore the hat.
         if (attack == Attack.NGWord)

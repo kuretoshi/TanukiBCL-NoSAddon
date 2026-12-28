@@ -41,7 +41,8 @@ public sealed class VoiceStoneVisual : IDisposable
         try
         {
             BuildSegments(path, origin);
-            BuildLetters(template, word, characterWidth, path, origin, centers);
+            float cell = Math.Min(characterWidth, VoiceStonePath.Length(path) / centers.Length);
+            BuildLetters(template, word, cell, origin, centers, true);
             foreach (var collider in colliders) collider.enabled = true;
             BindLocalCollider();
             VoiceStoneImpactSound.Play(root, new Vector2(origin.X, origin.Y));
@@ -69,11 +70,11 @@ public sealed class VoiceStoneVisual : IDisposable
             colliders.Add(collider);
         }
     }
-    private void BuildLetters(TextMeshPro template, string word, float characterSize, VoiceStonePoint[] path, VoiceStonePoint origin, VoiceStonePoint[] centers)
+    private void BuildLetters(TextMeshPro template, string word, float cell, VoiceStonePoint origin, VoiceStonePoint[] centers, bool solid)
     {
         var elements = StringInfo.GetTextElementEnumerator(word);
-        int index = 0, count = VoiceStoneRules.Count(word);
-        float glyphWidth = Math.Min(characterSize, VoiceStonePath.Length(path) / count) * .9f;
+        int index = 0, layers = solid ? 3 : 0;
+        float glyphWidth = cell * .9f;
         // A vertical or curved stroke needs the same cell budget on both axes.
         float glyphHeight = Math.Min(.65f, glyphWidth);
         while (elements.MoveNext())
@@ -86,17 +87,71 @@ public sealed class VoiceStoneVisual : IDisposable
             {
                 var rock = VoiceStoneRockGlyph.Acquire(template, letter);
                 rockGlyphs.Add(rock);
-                for (int depth = 3; depth >= 1; depth--)
+                for (int depth = layers; depth >= 1; depth--)
                     RockLetter(rock.Sprite, glyphWidth, glyphHeight, new Vector3(x + depth * .018f, y - depth * .018f, z + depth * .008f), new Color(.3f, .32f, .35f));
                 RockLetter(rock.Sprite, glyphWidth, glyphHeight, new Vector3(x, y, z - .01f), Color.white);
                 continue;
             }
             catch (Exception ex) { NebulaAPI.Logging.NebulaLogger("TanukiVoiceStone").Error("Rock surface unavailable; using SDF text. " + ex); }
-            for (int depth = 3; depth >= 1; depth--)
+            for (int depth = layers; depth >= 1; depth--)
                 Letter(template, letter, glyphWidth, glyphHeight, new Vector3(x + depth * .018f, y - depth * .018f, z + depth * .008f), new Color(.65f, .68f, .7f), true);
             Letter(template, letter, glyphWidth, glyphHeight, new Vector3(x, y, z - .01f), Color.white, false);
         }
     }
+
+    // Render only the letters for the dictionary, without collision, sound or game events.
+    private VoiceStoneVisual()
+    {
+        root = new GameObject("TanukiStoneGuide");
+        root.layer = LayerMask.NameToLayer("Objects");
+        root.transform.position = new Vector3(0, 0, -512);
+    }
+
+    internal static class Guide
+    {
+        internal const float Cell = .6f, Span = .8f;
+        private static readonly Dictionary<(int font, string word), Sprite[]> sheets = new();
+
+        internal static Image Letter(string word, int index, bool solid) => new WrapSpriteLoader(() =>
+        {
+            var template = PlayerControl.LocalPlayer?.cosmetics?.nameText;
+            if (template == null || template.font == null) template = Nebula.VanillaAsset.StandardTextPrefab;
+            var key = (template.font.GetInstanceID(), word);
+            int count = VoiceStoneRules.Count(word);
+            int tile = solid ? index + count : index;
+            if (!sheets.TryGetValue(key, out var sprites) || !VoiceRoleIcons.IsAlive(sprites[tile]))
+                sheets[key] = sprites = Bake(template, word, count);
+            return sprites[tile];
+        });
+
+        // First row of glyphs is the flat drag preview. The remaining ones include
+        // the same three offset layers as the placed letters on the map.
+        private static Sprite[] Bake(TextMeshPro template, string word, int count)
+        {
+            int side = (int)Math.Ceiling(Math.Sqrt(2 * count));
+            using var stone = new VoiceStoneVisual();
+            try
+            {
+                var centers = new VoiceStonePoint[count];
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    for (int i = 0; i < count; i++)
+                    {
+                        int tile = pass * count + i;
+                        centers[i] = new((tile % side - (side - 1) / 2f) * Span,
+                            (tile / side - (side - 1) / 2f) * Span);
+                    }
+                    stone.BuildLetters(template, word, Cell, default, centers, pass == 1);
+                }
+                // The fallback TMP font can add submeshes on a different layer.
+                foreach (var child in stone.root.GetComponentsInChildren<Transform>(true))
+                    child.gameObject.layer = stone.root.layer;
+                return GuideSpriteAtlas.Capture(stone.root.layer, side, 192, Span, 2 * count);
+            }
+            finally { stone.root.SetActive(false); }
+        }
+    }
+
     private void RockLetter(Sprite sprite, float width, float height, Vector3 position, Color color)
     {
         var obj = new GameObject("StoneRockLetter"); obj.layer = root.layer;

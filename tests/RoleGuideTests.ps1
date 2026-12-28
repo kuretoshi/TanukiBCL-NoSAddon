@@ -21,6 +21,53 @@ foreach ($file in $scripts) {
 }
 if ($roles.Count -lt 18 -or ($roles | Sort-Object -Unique).Count -ne $roles.Count) { throw "Unexpected role list $roles" }
 
+# Keep actors separate from the HUD art. Ability visuals can still use their own sprites.
+foreach ($name in 'Sonar', 'Stone', 'Laser', 'Interview', 'Jam', 'Megaphone') {
+    $body = [regex]::Match($guides, "(?ms)^    internal void $name\(\).*?^    \}").Value
+    # The portable megaphone's small switch indicator sits above the player.
+    $actors = $body -replace 'Art\(VoiceRoleIcons\.PortableMegaphone, [^,]+, \.49f, \.39f, [^;]+;', ''
+    if ($actors -notmatch '\bCrew\(' -or $actors -match 'VoiceRoleIcons\.|VoiceStoneVisual\.Icon|MegaphoneVisual\.Icon|InterviewerVisual\.Icon') {
+        throw "$name must use a native crew actor in the role guide."
+    }
+    if ($name -in 'Interview', 'Megaphone' -and [regex]::Matches($body, 'Crew\(WhiteCrew,').Count -ne 2) {
+        throw "$name must keep the same white crew member in both scenes."
+    }
+    if ($name -eq 'Sonar' -and ($body -notmatch 'Radar\.Sweep' -or $body -notmatch 'At\(hit\)\)\.Show\(')) {
+        throw 'Sonar must use the radar sweep and time the signal to the speaker bearing.'
+    }
+    if ($name -eq 'Stone' -and ($body -match 'Label\("stone\.text"|\.RotateTo\(|\bBox\(' -or
+        $body -notmatch 'VoiceStonePath\.LetterCenters' -or $body -notmatch 'StoneArt\.Letter\(word, i, false\)' -or
+        [regex]::Matches($body, 'StoneArt\.Letter\(word, i, true\)').Count -ne 2)) {
+        throw 'Show the drag preview and upright rock letters in both stone scenes.'
+    }
+    if ($name -eq 'Laser' -and ($body -notmatch 'Part\.Megaphone' -or $body -match '\.Die\(true\)')) {
+        throw 'Laser must show the handheld megaphone and avoid the melee kill effect.'
+    }
+}
+
+# Both sides of a duel are local wardrobe previews. The transform button is a
+# separate input illustration and should stay visible before transformation.
+$combat = Get-Content -LiteralPath "$addon/Scripts/RoleGuide.Combat.cs" -Raw -Encoding utf8
+$hero = $combat.Substring(0, $combat.IndexOf('internal void Laser('))
+$visual = Get-Content -LiteralPath "$addon/Scripts/HeroGuideVisual.cs" -Raw -Encoding utf8
+if (($hero + $visual) -match 'VoiceRoleIcons\.(SuperHero|EvilHero)' -or
+    $hero -notmatch 'HeroApproach\(costume,' -or $hero -notmatch 'HeroApproach\(opponent,' -or
+    $hero -notmatch 'HeroVisual\.SuperTransformIcon' -or $hero -notmatch 'HeroVisual\.EvilTransformIcon' -or
+    $visual -notmatch 'HeroCostumeWardrobe\.Selected\(kind\)' -or $visual -notmatch 'SameAs\(selection\)') {
+    throw 'Hero guides must show equipped costumes, including the opponent, and retain the ability button.'
+}
+if ([regex]::Matches($hero, 'HeroY\)?, HeroSize[,)]').Count -ne 4 -or
+    $hero -notmatch 'ScaleTo\(1, \.25f\)') {
+    throw 'Transform, attack and duel poses must share the same crew-sized height and baseline.'
+}
+$justice = [regex]::Match($hero, '(?s)if \(!evil\)\s*\{\s*Scene\("hero\.justice".*?\}').Value
+if (!$justice -or $hero.IndexOf($justice) -ge $hero.IndexOf('"hero.misfire"') -or
+    $justice -notmatch 'Crew\(RedCrew,.*\.Die\(true\)' -or
+    $justice -notmatch 'Label\("hero\.impostor"' -or
+    $justice -notmatch 'Cue\("hero\.killImpostor", .*success: true\)') {
+    throw 'Super Hero must demonstrate a successful Impostor kill before the Crewmate misfire.'
+}
+
 foreach ($language in 'Japanese', 'English') {
     $required = @($labels)
     foreach ($role in $roles) {
@@ -34,12 +81,17 @@ foreach ($language in 'Japanese', 'English') {
                 if ($key -clike 'tanuki.guide.*' -and $key -cnotin $labels) { throw "Unused $language caption $key" }
                 if ($key -cin $required) {
                     if ($found.ContainsKey($key)) { throw "Duplicate $language key $key" }
-                    $found[$key] = $true
+                    $found[$key] = $Matches[2]
                 }
             }
         }
     foreach ($key in $required) {
         if (!$found.ContainsKey($key)) { throw "Missing $language text $key" }
+    }
+    $stoneWord = [string]$found['tanuki.guide.stone.text']
+    if ([Globalization.StringInfo]::new($stoneWord).LengthInTextElements -ne 2 -or
+        !$found['tanuki.guide.stone.word'].Contains($stoneWord)) {
+        throw "The $language example needs the same two letters in speech and stone."
     }
     Write-Output "PASS $language — $($roles.Count) role pages, $($labels.Count) animation captions"
 }

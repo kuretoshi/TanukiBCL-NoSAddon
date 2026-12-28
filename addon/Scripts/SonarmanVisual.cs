@@ -176,59 +176,15 @@ public sealed class SonarmanVisual : IDisposable
         private static void Bake()
         {
             using var radar = new SonarmanVisual(true);
-            var cameraObject = new GameObject("TanukiSonarGuideCamera");
-            var previous = RenderTexture.active;
-            var target = RenderTexture.GetTemporary(Tile * 2, Tile * 2, 16, RenderTextureFormat.ARGB32,
-                RenderTextureReadWrite.Default, 4);
-            try
-            {
-                // A narrow depth interval behind the world isolates the four tiles.
-                var camera = cameraObject.AddComponent<Camera>();
-                camera.enabled = false;
-                camera.transform.position = new Vector3(0, 0, -514);
-                camera.orthographic = true;
-                camera.orthographicSize = Span;
-                camera.aspect = 1;
-                camera.nearClipPlane = 1;
-                camera.farClipPlane = 3;
-                camera.cullingMask = 1 << radar.root.layer;
-                camera.clearFlags = CameraClearFlags.SolidColor;
-                camera.backgroundColor = Color.clear;
-                camera.targetTexture = target;
-                radar.root.transform.position = new Vector3(-Span/2, -Span/2, -512);
-                radar.scan.localPosition = new Vector3(Span, 0, 0);
-                radar.pulse.transform.localPosition = new Vector3(0, Span, 0);
-                radar.pulse.startColor = radar.pulse.endColor = WaveColor(0);
-                radar.dots[0].transform.localPosition = new Vector3(Span, Span, 0);
-                radar.dots[0].SetActive(true);
-                camera.Render();
-                camera.targetTexture = null;
-                RenderTexture.active = target;
-                var atlas = new Texture2D(Tile * 2, Tile * 2, TextureFormat.RGBA32, false);
-                atlas.ReadPixels(new Rect(0, 0, Tile * 2, Tile * 2), 0, 0, false);
-                // Sprites/Default writes premultiplied RGB. Undo it for the next sprite pass.
-                Color32[] pixels = atlas.GetPixels32();
-                for (int i = 0; i < pixels.Length; i++)
-                {
-                    var c = pixels[i];
-                    if (c.a == 0 || c.a == 255) continue;
-                    pixels[i] = new Color32(Straight(c.r,c.a), Straight(c.g,c.a), Straight(c.b,c.a), c.a);
-                }
-                atlas.SetPixels32(pixels);
-                atlas.Apply(false, true);
-                for (int i = 0; i < layers.Length; i++)
-                    layers[i] = Sprite.Create(atlas, new Rect(i%2*Tile, i/2*Tile, Tile, Tile),
-                        new Vector2(.5f,.5f), Tile, 0, SpriteMeshType.FullRect);
-            }
-            finally
-            {
-                radar.root.SetActive(false);
-                RenderTexture.active = previous;
-                RenderTexture.ReleaseTemporary(target);
-                UnityEngine.Object.Destroy(cameraObject);
-            }
+            radar.root.transform.position = new Vector3(-Span/2, -Span/2, -512);
+            radar.scan.localPosition = new Vector3(Span, 0, 0);
+            radar.pulse.transform.localPosition = new Vector3(0, Span, 0);
+            radar.pulse.startColor = radar.pulse.endColor = WaveColor(0);
+            radar.dots[0].transform.localPosition = new Vector3(Span, Span, 0);
+            radar.dots[0].SetActive(true);
+            try { GuideSpriteAtlas.Capture(radar.root.layer, 2, Tile, Span, layers.Length).CopyTo(layers, 0); }
+            finally { radar.root.SetActive(false); }
         }
-        private static byte Straight(byte value, byte alpha) => (byte)Math.Min(255, (value * 255 + alpha/2) / alpha);
     }
     internal static float Angle(float phase) => 90f-phase*360f;
     internal static float WaveSize(float phase) => .08f+phase*.92f;
