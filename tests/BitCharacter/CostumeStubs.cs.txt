@@ -38,11 +38,11 @@ namespace UnityEngine {
  public static class Mathf {public static float Clamp01(float x)=>Math.Clamp(x,0,1);public static float Min(float a,float b)=>Math.Min(a,b);public static float Max(float a,float b)=>Math.Max(a,b);}
  public static class Time {public static float unscaledTime=100;}
 }
-namespace PowerTools {public class SpriteAnimNodeSync {public bool enabled=true;public UnityEngine.Vector3 flipOffset,normalOffset;}public class SpriteAnim {public float NormalizedTime;public object Current=new();public object GetCurrentAnimation()=>Current;}}
+namespace PowerTools {public class SpriteAnimNodeSync {public bool enabled=true;public UnityEngine.Vector3 flipOffset,normalOffset;}public class SpriteAnim {public float NormalizedTime;public object Current=new();public object m_currAnim=>Current;public object GetCurrentAnimation()=>Current;}}
 namespace Nebula.Modules.Cosmetics {
  public class Hat {public string ProductId="";}
- public class CosmicImage {readonly UnityEngine.Sprite[] sprites=Enumerable.Range(0,12).Select(_=>new UnityEngine.Sprite()).ToArray();public UnityEngine.Sprite GetSprite(int i)=>sprites[i];public int GetLength()=>sprites.Length;}
- public class CosmicHat(string name) {public CosmicImage Main=new(),Move=new(),Climb=new(),ClimbDown=new(),EnterVent=new(),ExitVent=new(),Exile=new();public string ProductId=>IdToProductId("TanukiBCL_"+name);public Hat MyHat=>new(){ProductId=ProductId};public static string IdToProductId(string id)=>"noshat_"+id;}
+ public class CosmicImage(int count=12) {readonly UnityEngine.Sprite[] sprites=Enumerable.Range(0,count).Select(_=>new UnityEngine.Sprite()).ToArray();public UnityEngine.Sprite GetSprite(int i)=>sprites[i];public int GetLength()=>sprites.Length;}
+ public class CosmicHat(string name) {public CosmicImage Main=new(),Move=new(),Climb=new(13),ClimbDown=new(6),EnterVent=new(),ExitVent=new(),Exile=new();public string ProductId=>IdToProductId("TanukiBCL_"+name);public Hat MyHat=>new(){ProductId=ProductId};public static string IdToProductId(string id)=>"noshat_"+id;}
  public static class MoreCosmic {public static Dictionary<string,CosmicHat> AllHats=new();}
 }
 public class HatLayer {public Nebula.Modules.Cosmetics.Hat? Hat;public PowerTools.SpriteAnimNodeSync SpriteSyncNode=new();public UnityEngine.Transform transform=new();public UnityEngine.SpriteRenderer FrontLayer=new(),BackLayer=new();}
@@ -56,13 +56,13 @@ public class CosmeticsLayer:UnityEngine.Obj {
 }
 public class Outfit {public string HatId="original-hat",SkinId="original-skin",VisorId="original-visor";public int ColorId;}
 public static class PlayerMaterial {public const int BodyColor=1001,BackColor=1002,VisorColor=1003;}
-public class AnimationGroup {public object ExitVentAnim=new();}
+public class AnimationGroup {public object ExitVentAnim=new(),ClimbUpAnim=new(),ClimbDownAnim=new();}
 public class Animations {public bool running=true,ladder,enterVent;public PowerTools.SpriteAnim Animator=new();public AnimationGroup group=new();public bool IsPlayingRunAnimation()=>running;public bool IsPlayingAnyLadderAnimation()=>ladder;public bool IsPlayingEnterVentAnimation()=>enterVent;}
 public class Physics {public Animations Animations=new();}
 public class PlayerData {public bool IsDead;}
 public class PlayerControl:UnityEngine.Obj {public byte PlayerId;public UnityEngine.Vector2 FootPosition=new(7,-3);public UnityEngine.Vector2 GetTruePosition()=>FootPosition;public bool inVent;public CosmeticsLayer cosmetics=new();public UnityEngine.Transform transform=new();public Physics MyPhysics=new();public PlayerData Data=new();public Outfit CurrentOutfit=new();public UnityEngine.SpriteRenderer Body=>cosmetics.bodySprites[0].BodySprite;}
-namespace Virial {public static class NebulaAPI {public static LoggingApi Logging=new();public static Addon GetAddon(string id)=>new();}public class Addon {public Resource GetResource(string path)=>new();}public class Resource {public System.IO.Stream AsStream()=>new System.IO.MemoryStream();} public class LoggingApi {public Logger NebulaLogger(string name)=>new();}public class Logger {public void Message(string text){}}}
-namespace Nebula.Utilities {public static class GraphicsHelper {public static void LoadImage(UnityEngine.Texture2D texture,byte[] bytes,bool mip){texture.width=1200;texture.height=375;}}}
+namespace Virial {public static class NebulaAPI {public static LoggingApi Logging=new();public static Addon GetAddon(string id)=>new();}public class Addon {public Resource GetResource(string path)=>new(path);}public class Resource(string path) {public System.IO.Stream AsStream()=>new System.IO.MemoryStream(new byte[]{(byte)(path.StartsWith("Heroes/")?12:4)});} public class LoggingApi {public Logger NebulaLogger(string name)=>new();}public class Logger {public void Message(string text){}}}
+namespace Nebula.Utilities {public static class GraphicsHelper {public static void LoadImage(UnityEngine.Texture2D texture,byte[] bytes,bool mip){texture.width=300*bytes[0];texture.height=375;}}}
 public class ShipStatus {public static ShipStatus? Instance;public T? TryCast<T>() where T:class=>this as T;}
 public class FungleShipStatus:ShipStatus {public ZiplineBehaviour Zipline=new();}
 public class ZiplineBehaviour {public Dictionary<byte,HandZiplinePoolable> playerIdHands=new();}

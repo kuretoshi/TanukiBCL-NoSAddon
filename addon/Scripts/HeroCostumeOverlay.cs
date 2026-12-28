@@ -39,7 +39,9 @@ internal sealed class HeroCostumeOverlay : IHeroTransformationCostume
         if (disposed || player == null || player.cosmetics == null) return;
         var basis = player.cosmetics.hat.FrontLayer;
         bool flip = player.cosmetics.FlipX;
-        root.transform.localPosition = new Vector3(flip ? -part.X : part.X, part.Y, -.02f * (slot == HeroCostumeSlot.Hat ? 1 : 2));
+        var offset = HeroDefaultPart.AccessoryOffset(player, out bool hidesProxy, out bool rear);
+        float x = part.X + offset.x;
+        root.transform.localPosition = new Vector3(flip ? -x : x, part.Y + offset.y, -.02f * (slot == HeroCostumeSlot.Hat ? 1 : 2));
         root.transform.localScale = Vector3.one * part.Scale;
         renderer.flipX = flip;
         renderer.sortingLayerID = basis.sortingLayerID;
@@ -47,7 +49,8 @@ internal sealed class HeroCostumeOverlay : IHeroTransformationCostume
         renderer.sortingGroupOrder = basis.sortingGroupOrder;
         renderer.maskInteraction = basis.maskInteraction;
         renderer.color = basis.color;
-        renderer.forceRenderingOff = (basis.forceRenderingOff && !HeroDefaultPart.HidesProxy(player)) || !basis.enabled;
+        renderer.forceRenderingOff = (basis.forceRenderingOff && !hidesProxy) || !basis.enabled
+            || (rear && slot == HeroCostumeSlot.Visor);
         root.SetActive(basis.gameObject.activeInHierarchy && player.Data != null && !player.Data.IsDead && !player.inVent);
     }
     public void Dispose() { if (disposed) return; disposed = true; if (root != null) UnityEngine.Object.Destroy(root); }

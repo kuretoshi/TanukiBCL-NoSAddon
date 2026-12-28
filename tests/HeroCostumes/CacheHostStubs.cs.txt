@@ -30,7 +30,13 @@ namespace UnityEngine
         public void SetPixels32(Color32[] p){if(Destroyed)throw new InvalidOperationException("Destroyed texture");pixels=p.ToArray();}
         public Color32[] GetPixels32(){if(Destroyed)throw new InvalidOperationException("Destroyed texture");return pixels.ToArray();}
         public void Apply(bool mipmaps,bool unreadable){ }
-        public void LoadFixture(int count=1){int stride=300*count;width=stride;height=375;pixels=new Color32[stride*height];for(int i=0;i<count;i++)for(int y=20;y<22;y++)for(int x=10;x<12;x++)pixels[y*stride+i*300+x]=new(10,20,230,255);}
+        public void LoadFixture(int count=1)
+        {
+            int stride=300*count;width=stride;height=375;pixels=new Color32[stride*height];
+            for(int i=0;i<count;i++)
+                for(int y=20;y<22;y++)for(int x=10;x<12;x++)
+                    pixels[(y+2*i)*stride+i*300+x+i]=new(10,20,230,255);
+        }
     }
     public sealed class Sprite : Object
     {

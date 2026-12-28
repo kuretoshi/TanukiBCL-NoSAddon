@@ -27,4 +27,9 @@
   <ItemGroup><Compile Include="../addon/Scripts/SharedVoiceBridge.cs" Link="SharedVoiceBridge.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../addon/Scripts/MegaphoneBattery.cs" Link="MegaphoneBattery.cs" /></ItemGroup>
 <ItemGroup><Compile Include="../addon/Scripts/DirectVoiceServer.cs" Link="DirectVoiceServer.cs" /></ItemGroup>
-<ItemGroup><Compile Include="../addon/Scripts/HostVoiceFeed.cs" Link="HostVoiceFeed.cs" /></ItemGroup><ItemGroup><Compile Include="../addon/Scripts/VoiceVersionRequirement.cs" Link="VoiceVersionRequirement.cs" /></ItemGroup><ItemGroup><Compile Include="../addon/Scripts/MegaphoneChargeSound.cs" Link="MegaphoneChargeSound.cs" /></ItemGroup><ItemGroup><Compile Include="../addon/Scripts/InterviewerBroadcast.cs" Link="InterviewerBroadcast.cs" /></ItemGroup><ItemGroup><Compile Include="../addon/Scripts/InterviewerTiming.cs" Link="InterviewerTiming.cs" /></ItemGroup></Project>
+<ItemGroup><Compile Include="../addon/Scripts/HostVoiceFeed.cs" Link="HostVoiceFeed.cs" /></ItemGroup><ItemGroup><Compile Include="../addon/Scripts/VoiceVersionRequirement.cs" Link="VoiceVersionRequirement.cs" /></ItemGroup><ItemGroup><Compile Include="../addon/Scripts/MegaphoneChargeSound.cs" Link="MegaphoneChargeSound.cs" /></ItemGroup><ItemGroup><Compile Include="../addon/Scripts/InterviewerBroadcast.cs" Link="InterviewerBroadcast.cs" /></ItemGroup><ItemGroup><Compile Include="../addon/Scripts/InterviewerTiming.cs" Link="InterviewerTiming.cs" /></ItemGroup>
+  <ItemGroup>
+    <Compile Include="../addon/Scripts/KillMotion.cs" Link="KillMotion.cs" />
+    <Compile Include="../addon/Scripts/NGWordFallSound.cs" Link="NGWordFallSound.cs" />
+  </ItemGroup>
+</Project>

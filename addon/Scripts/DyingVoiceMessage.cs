@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace TanukiBCL.Roles;
 
-public sealed class DyingVoiceMessage : DefinedAllocatableModifierTemplate, DefinedAllocatableModifier, IAssignableDocument
+public sealed class DyingVoiceMessage : DefinedAllocatableModifierTemplate, DefinedAllocatableModifier, IAnimatedRoleDocument
 {
     private static readonly FloatConfiguration Seconds = NebulaAPI.Configurations.Configuration(
         "options.role.tanukiDyingVoice.seconds", (1f, 30f, 1f), 5f, FloatConfigurationDecorator.Second);
@@ -30,7 +30,7 @@ public sealed class DyingVoiceMessage : DefinedAllocatableModifierTemplate, Defi
         ConfigurationHolder.AddTags(AddonRoleTag.Tag);
     }
     Virial.Media.Image? DefinedAssignable.IconImage => ModifierIcons.DyingVoiceMessage;
-    bool IAssignableDocument.HasTips => true;
+    void IAnimatedRoleDocument.DrawGuide(RoleGuide guide) => guide.LastWords();
     RuntimeModifier RuntimeAssignableGenerator<RuntimeModifier>.CreateInstance(Player player, int[] arguments) => new Instance(player);
 
     private static readonly RemoteProcess<(Player player, float x, float y)> DeathRpc = new("TanukiDyingVoiceV1",

@@ -26,6 +26,7 @@ public sealed class ParrotVisual : IDisposable
         image.color = recording ? new Color(1f, .65f, .65f) : talking ? new Color(1f, 1f, .5f) : Color.white;
     }
     public void Dispose() { if (root != null) UnityEngine.Object.Destroy(root); }
+    internal static readonly Virial.Media.Image GuideImage = new Nebula.Utilities.WrapSpriteLoader(GetSprite);
     private static Sprite GetSprite()
     {
         if (sprite != null) return sprite;

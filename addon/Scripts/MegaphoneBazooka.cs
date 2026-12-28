@@ -22,7 +22,7 @@ using Player = Virial.Game.Player;
 
 namespace TanukiBCL.Roles;
 
-public sealed class MegaphoneBazooka : DefinedSingleAbilityRoleTemplate<MegaphoneBazooka.Ability>, DefinedRole
+public sealed class MegaphoneBazooka : DefinedSingleAbilityRoleTemplate<MegaphoneBazooka.Ability>, DefinedRole, IAnimatedRoleDocument
 {
     private static readonly FloatConfiguration Cooldown = NebulaAPI.Configurations.Configuration("options.role.tanukiMegaphone.cooldown", (2.5f, 60f, 2.5f), 30f, FloatConfigurationDecorator.Second);
     private static readonly FloatConfiguration ChargeTime = NebulaAPI.Configurations.Configuration("options.role.tanukiMegaphone.charge", (.5f, 10f, .5f), 3f, FloatConfigurationDecorator.Second);
@@ -49,6 +49,7 @@ public sealed class MegaphoneBazooka : DefinedSingleAbilityRoleTemplate<Megaphon
     }
 
     Virial.Media.Image? DefinedAssignable.IconImage => MegaphoneVisual.Icon;
+    void IAnimatedRoleDocument.DrawGuide(RoleGuide guide) => guide.Laser();
 
     public override Ability CreateAbility(Player player, int[] arguments) => new(player);
     AbilityAssignmentStatus DefinedRole.AssignmentStatus => AbilityAssignmentStatus.Killers;
@@ -255,7 +256,7 @@ public sealed class MegaphoneBazooka : DefinedSingleAbilityRoleTemplate<Megaphon
                 var position = target.TruePosition;
                 if (!MegaphoneCharge.Hits(position.x - originX, position.y - originY, angle, width)) continue;
                 attempted.Add(target.PlayerId);
-                MyPlayer.MurderPlayer(target, AddonDeathStates.MegaphoneLaser, null, KillParameter.RemoteKill);
+                MyPlayer.MurderPlayer(target, AddonDeathStates.MegaphoneLaser, null, TanukiKillOverlay.Laser);
             }
         }
         private void Cancel()

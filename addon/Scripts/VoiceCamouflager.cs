@@ -13,7 +13,7 @@ using Player = Virial.Game.Player;
 
 namespace TanukiBCL.Roles;
 
-public sealed class VoiceCamouflager : DefinedSingleAbilityRoleTemplate<VoiceCamouflager.Ability>, DefinedRole, IAssignableDocument
+public sealed class VoiceCamouflager : DefinedSingleAbilityRoleTemplate<VoiceCamouflager.Ability>, DefinedRole, IAnimatedRoleDocument
 {
     private static readonly FloatConfiguration Cooldown = NebulaAPI.Configurations.Configuration(
         "options.role.tanukiVoiceCamouflager.cooldown", (0f, 120f, 5f), 20f, FloatConfigurationDecorator.Second);
@@ -30,7 +30,7 @@ public sealed class VoiceCamouflager : DefinedSingleAbilityRoleTemplate<VoiceCam
         ConfigurationHolder.AddTags(AddonRoleTag.Tag);
     }
     Virial.Media.Image? DefinedAssignable.IconImage => Icon;
-    bool IAssignableDocument.HasTips => true;
+    void IAnimatedRoleDocument.DrawGuide(RoleGuide guide) => guide.SwapVoices();
     public override Ability CreateAbility(Player player, int[] arguments) => new(player);
     AbilityAssignmentStatus DefinedRole.AssignmentStatus => AbilityAssignmentStatus.KillersSide;
     MultipleAssignmentType DefinedRole.MultipleAssignment => MultipleAssignmentType.Allowed;

@@ -15,7 +15,7 @@ using Player = Virial.Game.Player;
 
 namespace TanukiBCL.Roles;
 
-public sealed class VoiceJamminger : DefinedSingleAbilityRoleTemplate<VoiceJamminger.Ability>, DefinedRole, IAssignableDocument
+public sealed class VoiceJamminger : DefinedSingleAbilityRoleTemplate<VoiceJamminger.Ability>, DefinedRole, IAnimatedRoleDocument
 {
     private static readonly FloatConfiguration Cooldown = NebulaAPI.Configurations.Configuration(
         "options.role.tanukiVoiceJamminger.cooldown", (0f, 120f, 5f), 25f, FloatConfigurationDecorator.Second);
@@ -35,7 +35,7 @@ public sealed class VoiceJamminger : DefinedSingleAbilityRoleTemplate<VoiceJammi
         ConfigurationHolder.AddTags(AddonRoleTag.Tag);
     }
     Virial.Media.Image? DefinedAssignable.IconImage => VoiceJammingerIcon.Icon;
-    bool IAssignableDocument.HasTips => true;
+    void IAnimatedRoleDocument.DrawGuide(RoleGuide guide) => guide.Jam();
     public override Ability CreateAbility(Player player, int[] arguments) => new(player);
     AbilityAssignmentStatus DefinedRole.AssignmentStatus => AbilityAssignmentStatus.Killers;
     MultipleAssignmentType DefinedRole.MultipleAssignment => MultipleAssignmentType.AsUniqueKillAbility;

@@ -15,7 +15,7 @@ using Player = Virial.Game.Player;
 
 namespace TanukiBCL.Roles;
 
-public sealed class CloneRole : DefinedSingleAbilityRoleTemplate<CloneRole.Ability>, DefinedRole, IAssignableDocument
+public sealed class CloneRole : DefinedSingleAbilityRoleTemplate<CloneRole.Ability>, DefinedRole, IAnimatedRoleDocument
 {
     private static readonly FloatConfiguration Cooldown = NebulaAPI.Configurations.Configuration(
         "options.role.tanukiClone.cooldown", (0f, 120f, 5f), 30f, FloatConfigurationDecorator.Second);
@@ -30,7 +30,7 @@ public sealed class CloneRole : DefinedSingleAbilityRoleTemplate<CloneRole.Abili
         ConfigurationHolder!.Illustration = CloneRuntime.Icon; ConfigurationHolder.AddTags(AddonRoleTag.Tag);
     }
     Virial.Media.Image? DefinedAssignable.IconImage => CloneRuntime.Icon;
-    bool IAssignableDocument.HasTips => true;
+    void IAnimatedRoleDocument.DrawGuide(RoleGuide guide) => guide.Clone();
     public override Ability CreateAbility(Player player, int[] arguments) => new(player);
     AbilityAssignmentStatus DefinedRole.AssignmentStatus => AbilityAssignmentStatus.CanLoadToMadmate;
     MultipleAssignmentType DefinedRole.MultipleAssignment => MultipleAssignmentType.Allowed;

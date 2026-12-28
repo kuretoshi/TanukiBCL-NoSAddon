@@ -17,7 +17,7 @@ using Vector3 = UnityEngine.Vector3;
 
 namespace TanukiBCL.Roles;
 
-public sealed class PortableMegaphone : DefinedSingleAbilityRoleTemplate<PortableMegaphone.Ability>, DefinedRole
+public sealed class PortableMegaphone : DefinedSingleAbilityRoleTemplate<PortableMegaphone.Ability>, DefinedRole, IAnimatedRoleDocument
 {
     private static readonly FloatConfiguration ExtraRange = NebulaAPI.Configurations.Configuration("options.role.tanukiPortableMegaphone.extraRange", (0f, 30f, .5f), 5f);
     private static readonly FloatConfiguration CapacitySeconds = NebulaAPI.Configurations.Configuration("options.role.tanukiPortableMegaphone.capacity", (5f, 180f, 5f), 60f, FloatConfigurationDecorator.Second);
@@ -32,6 +32,7 @@ public sealed class PortableMegaphone : DefinedSingleAbilityRoleTemplate<Portabl
         ConfigurationHolder.AddTags(AddonRoleTag.Tag);
     }
     Virial.Media.Image? DefinedAssignable.IconImage => MegaphoneVisual.PortableIcon;
+    void IAnimatedRoleDocument.DrawGuide(RoleGuide guide) => guide.Megaphone();
     public override Ability CreateAbility(Player player, int[] arguments) => new(player, arguments);
     AbilityAssignmentStatus DefinedRole.AssignmentStatus => AbilityAssignmentStatus.CanLoadToMadmate;
     MultipleAssignmentType DefinedRole.MultipleAssignment => MultipleAssignmentType.Allowed;

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>NGワードで言葉に詰まるときの吹き出し、手、冷や汗、倒れたときの煙</title>
+  <defs>
+    <linearGradient id="water" x2=".5" y2="1">
+      <stop stop-color="#e5ffff"/><stop offset=".46" stop-color="#77e9ff"/>
+      <stop offset="1" stop-color="#209beb"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#191724" stroke-linecap="round" stroke-linejoin="round">
+    <path fill="#c6d3ea" stroke-width="14"
+      d="M129 22C203 22 242 56 242 111S200 201 125 201Q104 201 85 197L27 233L44 177Q13 151 13 110C13 55 59 22 129 22Z"/>
+    <path fill="#fff" stroke="none"
+      d="M129 29C198 29 235 60 235 103S190 177 122 177Q95 177 77 171L41 213L53 173Q21 144 21 109C21 63 62 29 129 29Z"/>
+    <g fill="#191724" stroke="none">
+      <circle cx="77" cy="110" r="15"/><circle cx="128" cy="110" r="15"/><circle cx="179" cy="110" r="15"/>
+    </g>
+    <g transform="translate(256)">
+      <!-- Three curled fingers and a separate thumb, with no arm or sleeve. -->
+      <path id="hand" fill="#b6c5df" stroke-width="15"
+        d="M216 198C196 222 150 232 110 211L57 183Q29 166 45 144Q51 136 65 137L36 116Q15 98 30 79Q40 65 62 72L54 59Q42 33 68 23Q83 17 102 34L158 89L159 74Q161 53 181 56Q205 60 209 87C218 128 245 162 216 198Z"/>
+      <path fill="#f9fcff" stroke="none"
+        d="M51 158Q55 141 77 149L99 160Q110 163 114 150L44 106Q31 97 38 84Q44 77 62 83L107 108Q121 112 121 98L65 55Q54 37 73 31Q84 28 95 40L159 102L168 89Q160 61 181 65Q196 69 201 94L211 142Q209 180 174 191Q119 207 64 174Q48 166 51 158Z"/>
+      <path d="M60 73L116 111M63 137L101 159M159 86Q157 109 176 130" stroke-width="11" fill="none"/>
+    </g>
+    <g transform="translate(0 256)">
+      <path d="M126 15C108 73 55 110 55 163C55 210 84 239 126 239C170 239 202 205 201 162C201 117 156 77 126 15Z" stroke-width="14" fill="url(#water)"/>
+      <path d="M88 166Q87 144 104 121" stroke="white" stroke-width="19" fill="none"/>
+      <circle cx="97" cy="192" r="8" stroke="none" fill="white"/>
+    </g>
+    <g transform="translate(256 256)">
+      <path d="M22 188Q43 175 49 150Q19 111 57 80Q73 68 92 74Q113 34 155 59Q173 66 174 91Q211 85 224 120Q246 170 191 196Q159 210 131 188Q87 219 61 190Z" stroke-width="10" fill="#dbe4ef"/>
+      <path d="M60 151Q33 115 62 89Q82 73 104 93Q97 74 120 64Q161 51 169 107Q203 86 217 130Q222 179 170 180Q152 179 130 169Q86 197 60 171L42 182Z" fill="#fff" stroke="none"/>
+    </g>
+  </g>
+</svg>

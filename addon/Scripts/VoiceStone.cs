@@ -18,7 +18,7 @@ using Virial.Game;
 
 namespace TanukiBCL.Roles;
 
-public sealed class VoiceStone : DefinedRoleTemplate, DefinedRole, IAssignableDocument
+public sealed class VoiceStone : DefinedRoleTemplate, DefinedRole, IAnimatedRoleDocument
 {
     private static readonly FloatConfiguration Cooldown = NebulaAPI.Configurations.Configuration(
         "options.role.tanukiVoiceStone.cooldown", (5f, 120f, 5f), 25f, FloatConfigurationDecorator.Second);
@@ -41,7 +41,7 @@ public sealed class VoiceStone : DefinedRoleTemplate, DefinedRole, IAssignableDo
     }
     bool DefinedRole.IsMadmate => true;
     Virial.Media.Image? DefinedAssignable.IconImage => VoiceStoneVisual.Icon;
-    bool IAssignableDocument.HasTips => true;
+    void IAnimatedRoleDocument.DrawGuide(RoleGuide guide) => guide.Stone();
     bool IAssignableDocument.HasWinCondition => true;
     RuntimeRole RuntimeAssignableGenerator<RuntimeRole>.CreateInstance(Player player, int[] args) => new Instance(player);
     public sealed class Instance : RuntimeAssignableTemplate, RuntimeRole

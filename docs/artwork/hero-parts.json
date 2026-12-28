@@ -12,20 +12,36 @@
   "pixelsPerUnit": 112.875,
   "textHashLineEndings": "LF",
   "sources": {
-    "scripts/hero_part_art.py": "a538c09050de88f5eea94630e62a1721bddaf88af8ac0de165c9c223a29063ec",
+    "scripts/hero_part_art.py": "99ef6f8502c4d05d3dc71d7c72491092cb8f7dca229e8c9572167ad707581cf1",
     "docs/artwork/hero-hands-game.png": "a919756fea08232858b9b61967e478a6698a56d751ee6f464ecff1143ad38771",
     "docs/artwork/hero-hands-game.json": "802e51811ff3f35d69db43aba19fd3ebdf05d01584b7c9c771068ea260958b5d"
   },
   "heroes": {
     "Super": {
-      "frames": 21,
-      "pieces": 63,
+      "frames": 45,
+      "pieces": 135,
+      "poses": {
+        "Main": 1,
+        "Move": 12,
+        "Climb": 13,
+        "ClimbDown": 6,
+        "EnterVent": 1,
+        "Zipline": 12
+      },
       "completeParts": true,
       "nativeAnchorsVerified": true
     },
     "Evil": {
-      "frames": 21,
-      "pieces": 63,
+      "frames": 45,
+      "pieces": 135,
+      "poses": {
+        "Main": 1,
+        "Move": 12,
+        "Climb": 13,
+        "ClimbDown": 6,
+        "EnterVent": 1,
+        "Zipline": 12
+      },
       "completeParts": true,
       "nativeAnchorsVerified": true
     }

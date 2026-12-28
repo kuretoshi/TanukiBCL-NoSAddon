@@ -19,7 +19,7 @@ using Vector2 = UnityEngine.Vector2;
 
 namespace TanukiBCL.Roles;
 
-public sealed class Interviewer : DefinedSingleAbilityRoleTemplate<Interviewer.Ability>, DefinedRole, IAssignableDocument
+public sealed class Interviewer : DefinedSingleAbilityRoleTemplate<Interviewer.Ability>, DefinedRole, IAnimatedRoleDocument
 {
     private static readonly FloatConfiguration Seconds = NebulaAPI.Configurations.Configuration(
         "options.role.tanukiInterviewer.seconds", (1f, 30f, 1f), 5f, FloatConfigurationDecorator.Second);
@@ -38,7 +38,7 @@ public sealed class Interviewer : DefinedSingleAbilityRoleTemplate<Interviewer.A
         ConfigurationHolder.AddTags(AddonRoleTag.Tag);
     }
     Virial.Media.Image? DefinedAssignable.IconImage => InterviewerVisual.Icon;
-    bool IAssignableDocument.HasTips => true;
+    void IAnimatedRoleDocument.DrawGuide(RoleGuide guide) => guide.Interview();
     public override Ability CreateAbility(Player player, int[] arguments) => new(player);
     AbilityAssignmentStatus DefinedRole.AssignmentStatus => AbilityAssignmentStatus.CanLoadToMadmate;
     MultipleAssignmentType DefinedRole.MultipleAssignment => MultipleAssignmentType.Allowed;

@@ -13,7 +13,7 @@ using UnityEngine;
 
 namespace TanukiBCL.Roles;
 
-public sealed class LimitSpeech : DefinedAllocatableModifierTemplate, DefinedAllocatableModifier
+public sealed class LimitSpeech : DefinedAllocatableModifierTemplate, DefinedAllocatableModifier, IAnimatedRoleDocument
 {
     private static readonly BoolConfiguration RandomMinutes = NebulaAPI.Configurations.Configuration("options.role.tanukiLimitSpeech.random", false);
     private static readonly BoolConfiguration ConsumeInMeeting = NebulaAPI.Configurations.Configuration("options.role.tanukiLimitSpeech.consumeInMeeting", true);
@@ -32,6 +32,7 @@ public sealed class LimitSpeech : DefinedAllocatableModifierTemplate, DefinedAll
         ConfigurationHolder.AppendConfiguration(MicrophoneTest.Option(() => Threshold));
     }
     Virial.Media.Image? DefinedAssignable.IconImage => ModifierIcons.LimitSpeech;
+    void IAnimatedRoleDocument.DrawGuide(RoleGuide guide) => guide.SpeechBudget();
     RuntimeModifier RuntimeAssignableGenerator<RuntimeModifier>.CreateInstance(Player player, int[] arguments) => new Instance(player);
 
     public sealed class Instance : RuntimeAssignableTemplate, RuntimeModifier

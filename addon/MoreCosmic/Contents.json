@@ -9,17 +9,18 @@
       "Adaptive": false,
       "Bounce": false,
       "HideHands": true,
-      "FPS": 1,
+      "FPS": 12,
       "Main": {
         "Address": "tWg4uMeMb/HOb85tfub/Main.png"
       },
       "Climb": {
         "Address": "tWg4uMeMb/HOb85tfub/Climb.png",
-        "Length": 2,
+        "Length": 13,
         "AnimSync": 1
       },
       "ClimbDown": {
-        "Address": "tWg4uMeMb/HOb85tfub/ClimbDown.png"
+        "Address": "tWg4uMeMb/HOb85tfub/ClimbDown.png",
+        "Length": 6
       },
       "Move": {
         "Address": "tWg4uMeMb/HOb85tfub/Move.png",
@@ -44,17 +45,18 @@
       "Adaptive": false,
       "Bounce": false,
       "HideHands": true,
-      "FPS": 1,
+      "FPS": 12,
       "Main": {
         "Address": "tWg4uMeMb/0Wg0o9Ic/Main.png"
       },
       "Climb": {
         "Address": "tWg4uMeMb/0Wg0o9Ic/Climb.png",
-        "Length": 2,
+        "Length": 13,
         "AnimSync": 1
       },
       "ClimbDown": {
-        "Address": "tWg4uMeMb/0Wg0o9Ic/ClimbDown.png"
+        "Address": "tWg4uMeMb/0Wg0o9Ic/ClimbDown.png",
+        "Length": 6
       },
       "Move": {
         "Address": "tWg4uMeMb/0Wg0o9Ic/Move.png",
@@ -257,7 +259,7 @@
       "Package": "TanukiHeroes",
       "IsHidden": true,
       "Adaptive": false,
-      "FPS": 1,
+      "FPS": 12,
       "Bounce": false,
       "HideHands": true,
       "Main": {
@@ -270,11 +272,12 @@
       },
       "Climb": {
         "Address": "TanukiHeroParts/SuperSkin/Climb.png",
-        "Length": 2,
+        "Length": 13,
         "AnimSync": 1
       },
       "ClimbDown": {
-        "Address": "TanukiHeroParts/SuperSkin/ClimbDown.png"
+        "Address": "TanukiHeroParts/SuperSkin/ClimbDown.png",
+        "Length": 6
       },
       "EnterVent": {
         "Address": "TanukiHeroParts/SuperSkin/EnterVent.png"
@@ -292,21 +295,21 @@
       "Package": "TanukiHeroes",
       "IsHidden": true,
       "Adaptive": false,
-      "FPS": 1,
+      "FPS": 12,
       "Main": {
         "Address": "TanukiHeroParts/SuperSkin/Zipline.png",
-        "Length": 4,
-        "AnimSync": 1
+        "Length": 12
       },
       "Bounce": false,
       "HideHands": true,
       "Climb": {
         "Address": "TanukiHeroParts/SuperSkin/Climb.png",
-        "Length": 2,
+        "Length": 13,
         "AnimSync": 1
       },
       "ClimbDown": {
-        "Address": "TanukiHeroParts/SuperSkin/ClimbDown.png"
+        "Address": "TanukiHeroParts/SuperSkin/ClimbDown.png",
+        "Length": 6
       }
     },
     {
@@ -315,7 +318,7 @@
       "Package": "TanukiHeroes",
       "IsHidden": true,
       "Adaptive": false,
-      "FPS": 1,
+      "FPS": 12,
       "Bounce": false,
       "HideHands": false,
       "Main": {
@@ -328,11 +331,12 @@
       },
       "Climb": {
         "Address": "TanukiHeroParts/SuperHat/Climb.png",
-        "Length": 2,
+        "Length": 13,
         "AnimSync": 1
       },
       "ClimbDown": {
-        "Address": "TanukiHeroParts/SuperHat/ClimbDown.png"
+        "Address": "TanukiHeroParts/SuperHat/ClimbDown.png",
+        "Length": 6
       },
       "EnterVent": {
         "Address": "TanukiHeroParts/SuperHat/EnterVent.png"
@@ -350,21 +354,21 @@
       "Package": "TanukiHeroes",
       "IsHidden": true,
       "Adaptive": false,
-      "FPS": 1,
+      "FPS": 12,
       "Main": {
         "Address": "TanukiHeroParts/SuperHat/Zipline.png",
-        "Length": 4,
-        "AnimSync": 1
+        "Length": 12
       },
       "Bounce": false,
       "HideHands": false,
       "Climb": {
         "Address": "TanukiHeroParts/SuperHat/Climb.png",
-        "Length": 2,
+        "Length": 13,
         "AnimSync": 1
       },
       "ClimbDown": {
-        "Address": "TanukiHeroParts/SuperHat/ClimbDown.png"
+        "Address": "TanukiHeroParts/SuperHat/ClimbDown.png",
+        "Length": 6
       }
     },
     {
@@ -373,7 +377,7 @@
       "Package": "TanukiHeroes",
       "IsHidden": true,
       "Adaptive": false,
-      "FPS": 1,
+      "FPS": 12,
       "Bounce": false,
       "HideHands": true,
       "Main": {
@@ -386,11 +390,12 @@
       },
       "Climb": {
         "Address": "TanukiHeroParts/EvilSkin/Climb.png",
-        "Length": 2,
+        "Length": 13,
         "AnimSync": 1
       },
       "ClimbDown": {
-        "Address": "TanukiHeroParts/EvilSkin/ClimbDown.png"
+        "Address": "TanukiHeroParts/EvilSkin/ClimbDown.png",
+        "Length": 6
       },
       "EnterVent": {
         "Address": "TanukiHeroParts/EvilSkin/EnterVent.png"
@@ -408,21 +413,21 @@
       "Package": "TanukiHeroes",
       "IsHidden": true,
       "Adaptive": false,
-      "FPS": 1,
+      "FPS": 12,
       "Main": {
         "Address": "TanukiHeroParts/EvilSkin/Zipline.png",
-        "Length": 4,
-        "AnimSync": 1
+        "Length": 12
       },
       "Bounce": false,
       "HideHands": true,
       "Climb": {
         "Address": "TanukiHeroParts/EvilSkin/Climb.png",
-        "Length": 2,
+        "Length": 13,
         "AnimSync": 1
       },
       "ClimbDown": {
-        "Address": "TanukiHeroParts/EvilSkin/ClimbDown.png"
+        "Address": "TanukiHeroParts/EvilSkin/ClimbDown.png",
+        "Length": 6
       }
     },
     {
@@ -431,7 +436,7 @@
       "Package": "TanukiHeroes",
       "IsHidden": true,
       "Adaptive": false,
-      "FPS": 1,
+      "FPS": 12,
       "Bounce": false,
       "HideHands": false,
       "Main": {
@@ -444,11 +449,12 @@
       },
       "Climb": {
         "Address": "TanukiHeroParts/EvilHat/Climb.png",
-        "Length": 2,
+        "Length": 13,
         "AnimSync": 1
       },
       "ClimbDown": {
-        "Address": "TanukiHeroParts/EvilHat/ClimbDown.png"
+        "Address": "TanukiHeroParts/EvilHat/ClimbDown.png",
+        "Length": 6
       },
       "EnterVent": {
         "Address": "TanukiHeroParts/EvilHat/EnterVent.png"
@@ -466,21 +472,21 @@
       "Package": "TanukiHeroes",
       "IsHidden": true,
       "Adaptive": false,
-      "FPS": 1,
+      "FPS": 12,
       "Main": {
         "Address": "TanukiHeroParts/EvilHat/Zipline.png",
-        "Length": 4,
-        "AnimSync": 1
+        "Length": 12
       },
       "Bounce": false,
       "HideHands": false,
       "Climb": {
         "Address": "TanukiHeroParts/EvilHat/Climb.png",
-        "Length": 2,
+        "Length": 13,
         "AnimSync": 1
       },
       "ClimbDown": {
-        "Address": "TanukiHeroParts/EvilHat/ClimbDown.png"
+        "Address": "TanukiHeroParts/EvilHat/ClimbDown.png",
+        "Length": 6
       }
     }
   ],
@@ -491,7 +497,7 @@
       "Package": "TanukiHeroes",
       "IsHidden": true,
       "Adaptive": false,
-      "FPS": 1,
+      "FPS": 12,
       "Main": {
         "Address": "TanukiHeroParts/SuperVisor/Main.png"
       },
@@ -502,11 +508,12 @@
       },
       "Climb": {
         "Address": "TanukiHeroParts/SuperVisor/Climb.png",
-        "Length": 2,
+        "Length": 13,
         "AnimSync": 1
       },
       "ClimbDown": {
-        "Address": "TanukiHeroParts/SuperVisor/ClimbDown.png"
+        "Address": "TanukiHeroParts/SuperVisor/ClimbDown.png",
+        "Length": 6
       },
       "EnterVent": {
         "Address": "TanukiHeroParts/SuperVisor/EnterVent.png"
@@ -524,19 +531,19 @@
       "Package": "TanukiHeroes",
       "IsHidden": true,
       "Adaptive": false,
-      "FPS": 1,
+      "FPS": 12,
       "Main": {
         "Address": "TanukiHeroParts/SuperVisor/Zipline.png",
-        "Length": 4,
-        "AnimSync": 1
+        "Length": 12
       },
       "Climb": {
         "Address": "TanukiHeroParts/SuperVisor/Climb.png",
-        "Length": 2,
+        "Length": 13,
         "AnimSync": 1
       },
       "ClimbDown": {
-        "Address": "TanukiHeroParts/SuperVisor/ClimbDown.png"
+        "Address": "TanukiHeroParts/SuperVisor/ClimbDown.png",
+        "Length": 6
       }
     },
     {
@@ -545,7 +552,7 @@
       "Package": "TanukiHeroes",
       "IsHidden": true,
       "Adaptive": false,
-      "FPS": 1,
+      "FPS": 12,
       "Main": {
         "Address": "TanukiHeroParts/EvilVisor/Main.png"
       },
@@ -556,11 +563,12 @@
       },
       "Climb": {
         "Address": "TanukiHeroParts/EvilVisor/Climb.png",
-        "Length": 2,
+        "Length": 13,
         "AnimSync": 1
       },
       "ClimbDown": {
-        "Address": "TanukiHeroParts/EvilVisor/ClimbDown.png"
+        "Address": "TanukiHeroParts/EvilVisor/ClimbDown.png",
+        "Length": 6
       },
       "EnterVent": {
         "Address": "TanukiHeroParts/EvilVisor/EnterVent.png"
@@ -578,19 +586,19 @@
       "Package": "TanukiHeroes",
       "IsHidden": true,
       "Adaptive": false,
-      "FPS": 1,
+      "FPS": 12,
       "Main": {
         "Address": "TanukiHeroParts/EvilVisor/Zipline.png",
-        "Length": 4,
-        "AnimSync": 1
+        "Length": 12
       },
       "Climb": {
         "Address": "TanukiHeroParts/EvilVisor/Climb.png",
-        "Length": 2,
+        "Length": 13,
         "AnimSync": 1
       },
       "ClimbDown": {
-        "Address": "TanukiHeroParts/EvilVisor/ClimbDown.png"
+        "Address": "TanukiHeroParts/EvilVisor/ClimbDown.png",
+        "Length": 6
       }
     }
   ],

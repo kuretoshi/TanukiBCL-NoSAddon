@@ -17,7 +17,7 @@ using Player = Virial.Game.Player;
 
 namespace TanukiBCL.Roles;
 
-public sealed class Sonarman : DefinedSingleAbilityRoleTemplate<Sonarman.Ability>, DefinedRole, IAssignableDocument
+public sealed class Sonarman : DefinedSingleAbilityRoleTemplate<Sonarman.Ability>, DefinedRole, IAnimatedRoleDocument
 {
     private static readonly FloatConfiguration Duration = NebulaAPI.Configurations.Configuration("options.role.tanukiSonarman.duration",(1f,120f,1f),10f,FloatConfigurationDecorator.Second);
     private static readonly FloatConfiguration Cooldown = NebulaAPI.Configurations.Configuration("options.role.tanukiSonarman.cooldown",(0f,180f,5f),30f,FloatConfigurationDecorator.Second);
@@ -31,7 +31,7 @@ public sealed class Sonarman : DefinedSingleAbilityRoleTemplate<Sonarman.Ability
         ConfigurationHolder.AddTags(AddonRoleTag.Tag);
     }
     Virial.Media.Image? DefinedAssignable.IconImage => VoiceRoleIcons.Sonarman;
-    bool IAssignableDocument.HasTips => true;
+    void IAnimatedRoleDocument.DrawGuide(RoleGuide guide) => guide.Sonar();
     public override Ability CreateAbility(Player player,int[] arguments) => new(player);
     AbilityAssignmentStatus DefinedRole.AssignmentStatus => AbilityAssignmentStatus.CanLoadToMadmate;
     MultipleAssignmentType DefinedRole.MultipleAssignment => MultipleAssignmentType.Allowed;
@@ -85,23 +85,20 @@ public sealed class Sonarman : DefinedSingleAbilityRoleTemplate<Sonarman.Ability
             if (!state.Running) return;
             if (!Scanning) { Stop(); return; }
             if (!AmOwner) return;
-            Collect();
-            var p = MyPlayer.TruePosition;
-            if (state.Sweep(Now,p.x,p.y,Range)) visual?.Ping();
-            visual?.Update(p.x,p.y,(float)state.Phase(Now),state.Marks);
-        }
-        private void Collect()
-        {
+            double now = Now;
+            if (state.Advance(now)) visual?.Ping();
             var origin = MyPlayer.TruePosition;
             foreach (var player in NebulaAPI.CurrentGame!.GetAllPlayers())
             {
                 if (player.PlayerId == MyPlayer.PlayerId || player.IsDead || player.IsDisconnected) continue;
                 byte id = player.PlayerId;
-                if (SonarmanVoiceHub.TryRead(id,ref seen[id],out var pulse)) state.Observe(pulse,MyPlayer.PlayerId,origin.x,origin.y,Range,Now);
-                if (!HostVoiceRelay.TryRead(id,ref hostSeen[id],out double rms,out bool enabled) || !enabled || rms < .01) continue;
+                SonarmanSignal? sample = SonarmanVoiceHub.TryRead(id,ref seen[id],out var pulse) ? pulse : null;
+                if (HostVoiceRelay.TryRead(id,ref hostSeen[id],out double rms,out bool enabled))
+                    sample = new SonarmanSignal(now, enabled && rms >= .01);
                 var p = player.TruePosition;
-                state.Observe(new(id,p.x,p.y,Now),MyPlayer.PlayerId,origin.x,origin.y,Range,Now);
+                state.Scan(id, MyPlayer.PlayerId, p.x-origin.x, p.y-origin.y, Range, sample);
             }
+            visual?.Update(origin.x,origin.y,(float)state.Phase(now),state.Marks);
         }
         private void Meeting(MeetingPreStartEvent ev) => Stop();
         [OnlyMyPlayer] private void Died(PlayerDieOrDisconnectEvent ev) => Stop();

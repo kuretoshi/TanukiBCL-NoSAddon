@@ -3,16 +3,18 @@ using System.Collections.Generic;
 
 namespace TanukiBCL.Roles;
 
-public readonly record struct SonarmanSignal(byte Source, double X, double Y, double Time);
-public readonly record struct SonarmanMark(double X, double Y);
+public readonly record struct SonarmanSignal(double Time, bool Speaking);
+public readonly record struct SonarmanMark(double X, double Y, byte Source, double Expires);
 
-// No audio routing lives here: pulses contain only an observed speech position.
 public sealed class SonarmanRound
 {
-    private readonly Dictionary<byte, SonarmanSignal> pending = new();
+    // A missing heartbeat must not leave the microphone stuck on.
+    public const double SignalLifetime = .3;
+    private readonly Dictionary<byte, SonarmanSignal> voices = new();
+    private readonly Dictionary<byte, (double Time, double Bearing)> positions = new();
     private readonly List<SonarmanMark> marks = new();
     private int sequence;
-    private double nextSweep, cooldown;
+    private double previous, current, cooldown;
     public bool Running { get; private set; }
     public double Started { get; private set; }
     public double Ends { get; private set; }
@@ -29,39 +31,77 @@ public sealed class SonarmanRound
             !double.IsFinite(recharge) || recharge < 0 || recharge > 180 ||
             !double.IsFinite(period) || period < .5 || period > 10) return false;
         sequence = id; Started = now; Ends = now + duration; cooldown = recharge;
-        Period = period; nextSweep = now + period; Running = true;
-        pending.Clear(); marks.Clear();
+        Period = period; Running = true;
+        previous = current = now;
+        ResetScan();
         return true;
     }
-    public void Observe(SonarmanSignal signal, byte self, double x, double y, double range, double now)
+
+    private void ResetScan() { voices.Clear(); positions.Clear(); marks.Clear(); }
+
+    // Advance the same clock used by the rendered needle. Only the ping waits for north.
+    public bool Advance(double now)
     {
-        if (!Active(now) || signal.Source == self || signal.Time < Started || signal.Time > now ||
-            !double.IsFinite(signal.X) || !double.IsFinite(signal.Y) || !double.IsFinite(x) || !double.IsFinite(y) || !double.IsFinite(range) || range <= 0) return;
-        double dx = signal.X-x, dy = signal.Y-y;
-        if (dx*dx+dy*dy > range*range || (pending.TryGetValue(signal.Source,out var old) && old.Time > signal.Time)) return;
-        pending[signal.Source] = signal;
+        if (!Active(now) || now < current) return false;
+        previous = current;
+        current = now;
+        for (int i = marks.Count - 1; i >= 0; --i)
+            if (marks[i].Expires <= now) marks.RemoveAt(i);
+        return Math.Floor((current - Started) / Period) > Math.Floor((previous - Started) / Period);
     }
-    public bool Sweep(double now, double x, double y, double range)
+
+    // Clockwise turns from twelve o'clock, matching SonarmanVisual.Angle.
+    internal static double Bearing(double dx, double dy)
     {
-        if (!Active(now) || now < nextSweep || !double.IsFinite(x) || !double.IsFinite(y) || !double.IsFinite(range) || range <= 0) return false;
-        marks.Clear();
-        foreach (var signal in pending.Values)
+        double turns = Math.Atan2(dx, dy) / (2 * Math.PI);
+        return turns < 0 ? turns + 1 : turns;
+    }
+
+    public void Scan(byte source, byte self, double dx, double dy, double range, SonarmanSignal? update)
+    {
+        if (!Active(current) || source == self) return;
+        voices.TryGetValue(source, out var prior);
+        var voice = prior;
+        if (update is { } sample && sample.Time >= Started && sample.Time <= current && sample.Time >= prior.Time)
+            voices[source] = voice = sample;
+
+        double distance = Math.Sqrt(dx * dx + dy * dy);
+        if (!double.IsFinite(distance) || !double.IsFinite(range) || distance < .01 || distance > range)
         {
-            if (signal.Time < now-Period) continue;
-            double dx = signal.X-x, dy = signal.Y-y, distance = Math.Sqrt(dx*dx+dy*dy);
-            if (distance < .01 || distance > range) continue;
-            marks.Add(new(dx/distance,dy/distance));
+            positions.Remove(source);
+            return;
         }
-        pending.Clear();
-        nextSweep = Started + (Math.Floor((now-Started)/Period)+1)*Period;
-        return true;
+
+        double bearing = Bearing(dx, dy);
+        double before = bearing;
+        // Unwrap a moving target across north. A missing frame or teleport is not a path.
+        if (positions.TryGetValue(source, out var last) && last.Time == previous && current - previous < .15)
+        {
+            double motion = Math.IEEERemainder(bearing - last.Bearing, 1);
+            if (Math.Abs(motion) < .25) before -= motion;
+        }
+        positions[source] = (current, bearing);
+        double from = (previous - Started) / Period - before;
+        double to = (current - Started) / Period - bearing;
+        // Crossing an integer means that the beam and the target have the same bearing.
+        double crossing = to >= from ? Math.Floor(to) : Math.Ceiling(to);
+        if (to >= from ? crossing <= from : crossing >= from) return;
+        double hit = previous + (current - previous) * ((crossing - from) / (to - from));
+        // A transition received after the crossing cannot change what was heard at it.
+        if (voice.Time > hit) voice = prior;
+        if (!voice.Speaking || voice.Time > hit || hit - voice.Time > SignalLifetime) return;
+
+        for (int i = marks.Count - 1; i >= 0; --i)
+            if (marks[i].Source == source) marks.RemoveAt(i);
+        double angle = Phase(hit) * 2 * Math.PI;
+        marks.Add(new(Math.Sin(angle), Math.Cos(angle), source, hit + Period));
     }
     public bool Stop(double now)
     {
         if (!Running) return false;
         ReadyAt = Math.Min(now,Ends) + cooldown;
-        Running = false; pending.Clear(); marks.Clear();
+        Running = false; ResetScan();
         return true;
     }
-    public void Clear() { Running = false; ReadyAt = 0; pending.Clear(); marks.Clear(); }
+    public void Clear() { Running = false; ReadyAt = 0; ResetScan(); }
 }

@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace TanukiBCL.Roles;
 
-public sealed class Bibiri : DefinedAllocatableModifierTemplate, DefinedAllocatableModifier
+public sealed class Bibiri : DefinedAllocatableModifierTemplate, DefinedAllocatableModifier, IAnimatedRoleDocument
 {
     private static readonly FloatConfiguration Threshold = NebulaAPI.Configurations.Configuration(
         "options.role.tanukiBclBibiri.threshold", (-50f, -5f, 1f), -12f, VoiceLevelDisplay.Format);
@@ -28,6 +28,7 @@ public sealed class Bibiri : DefinedAllocatableModifierTemplate, DefinedAllocata
         ConfigurationHolder.AppendConfiguration(MicrophoneTest.Option(() => Threshold));
     }
     Virial.Media.Image? DefinedAssignable.IconImage => ModifierIcons.Bibiri;
+    void IAnimatedRoleDocument.DrawGuide(RoleGuide guide) => guide.Volume();
 
     RuntimeModifier RuntimeAssignableGenerator<RuntimeModifier>.CreateInstance(Player player, int[] arguments)
         => new Instance(player);

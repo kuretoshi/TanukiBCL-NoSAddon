@@ -65,6 +65,8 @@ public sealed class HeroCostume : IHeroTransformationCostume
     internal bool IsActive => ReferenceEquals(ActiveOwner(ownerId), this);
     internal Action? AfterVisual;
     internal int ZiplineFrame => ziplinePose?.Active == true ? ziplinePose.FrameIndex : -1;
+    private float descentStarted;
+    internal int DescentFrame { get; private set; } = -1;
     internal static void AfterCosmeticsUpdate(int id)
     {
         if (!layerOwners.TryGetValue(id, out var owner)) return;
@@ -88,6 +90,7 @@ public sealed class HeroCostume : IHeroTransformationCostume
             if (ReferenceEquals(owner, this)) continue;
             owner.nativeBody?.Update(false);
             owner.ziplinePose?.Dispose();
+            owner.DescentFrame = -1;
             owner.bitZipline?.Dispose();
         }
         var layer = vanilla.cosmetics;
@@ -123,6 +126,7 @@ public sealed class HeroCostume : IHeroTransformationCostume
         if (disposed || !IsActive || vanilla == null || vanilla.MyPhysics == null)
         {
             if (!disposed) nativeBody?.Update(false);
+            DescentFrame = -1;
             ziplinePose?.Dispose();
             bitZipline?.Dispose();
             return;
@@ -137,15 +141,35 @@ public sealed class HeroCostume : IHeroTransformationCostume
         bool wasZipline = ziplinePose?.Active == true;
         if (ziplinePose?.TryApply(vanilla) == true)
         {
+            DescentFrame = -1;
             if (motionNode != null) motionNode.enabled = false;
             return;
         }
         if (wasZipline)
             vanilla.cosmetics.hat.transform.localPosition = new Vector3(0, .575f, vanilla.cosmetics.hat.transform.localPosition.z);
+        var animations = vanilla.MyPhysics.Animations;
+        // Only the two bundled heroes have these strips. Keep the native
+        // ladder attachment and drive all visible parts from the same phase.
+        if (ziplinePose != null && animations.Animator.m_currAnim == animations.group.ClimbDownAnim)
+        {
+            RestoreMotion();
+            if (DescentFrame < 0) descentStarted = Time.unscaledTime;
+            DescentFrame = HeroCostumeMotion.TimedFrame(Time.unscaledTime - descentStarted, HeroCostumeMotion.DescentFrames);
+            if (hat.ClimbDown != null) vanilla.cosmetics.hat.FrontLayer.sprite = hat.ClimbDown.GetSprite(DescentFrame);
+            return;
+        }
+        DescentFrame = -1;
+        if (ziplinePose != null && animations.Animator.m_currAnim == animations.group.ClimbUpAnim)
+        {
+            RestoreMotion();
+            int frameIndex = HeroCostumeMotion.Frame(animations.Animator.NormalizedTime, HeroCostumeMotion.ClimbFrames);
+            if (hat.Climb != null) vanilla.cosmetics.hat.FrontLayer.sprite = hat.Climb.GetSprite(frameIndex);
+            return;
+        }
         // Even the no-bounce hat node moves vertically through the run cycle.
         // Anchor the hero's full-body artwork at the stationary origin.
         // Release the native node immediately for idle, ladder and vent states.
-        if (!vanilla.MyPhysics.Animations.IsPlayingRunAnimation())
+        if (!animations.IsPlayingRunAnimation())
         {
             RestoreMotion();
             return;

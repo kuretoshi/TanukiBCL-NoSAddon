@@ -1,0 +1,107 @@
+// Only injected into a local QA build. The production addon has no preview input.
+using UnityEngine;
+using Virial;
+using Virial.Events.Game;
+using Virial.Game;
+
+namespace TanukiBCL.Roles;
+
+public sealed partial class TanukiKillOverlay
+{
+    private float nextPreview;
+    private int sequence = -1;
+    private bool ready;
+
+    private void PreviewUpdate(GameUpdateEvent ev)
+    {
+        if (ev.Game.GameMode is not IGameModeFreePlay || AmongUsClient.Instance?.AmHost != true ||
+            AmongUsClient.Instance.GameState != InnerNet.InnerNetClient.GameStates.Started ||
+            MeetingHud.Instance || ExileController.Instance || IntroCutscene.Instance || Minigame.Instance) return;
+        var local = ev.Game.LocalPlayer;
+        if (local == null || local.IsDead || !local.CanMove) return;
+        Player? dummy = null;
+        foreach (var other in ev.Game.GetAllPlayers())
+        {
+            if (other.AmOwner || other.IsDisconnected) continue;
+            if (!SoloTestLobby.IsDummy(other)) return;
+            dummy ??= other;
+        }
+        if (!ready)
+        {
+            ready = true;
+            NebulaAPI.Logging.NebulaLogger("TanukiKillQA").Message("Ready: F6/F7/F8/F9/F10/F11, dummy=" + (dummy != null));
+        }
+        var overlay = HudManager.Instance.KillOverlay;
+        if (Time.time < nextPreview || overlay.IsOpen) return;
+        bool swap = dummy != null && Input.GetKey(KeyCode.LeftShift);
+        if (Input.GetKeyDown(KeyCode.F9) && dummy != null)
+        {
+            sequence = -1;
+            var punch = FindPunch(overlay);
+            if (punch)
+                overlay.ShowKillAnimation(punch, MakeData((swap ? local : dummy).CurrentOutfit, (swap ? dummy : local).CurrentOutfit));
+            return;
+        }
+        int type = Input.GetKeyDown(KeyCode.F6) ? 0 : Input.GetKeyDown(KeyCode.F7) ? 1 :
+            Input.GetKeyDown(KeyCode.F8) ? 2 : Input.GetKeyDown(KeyCode.F11) ? (int)KillMotion.Attack.NGWord : -1;
+        if (Input.GetKeyDown(KeyCode.F10)) sequence = 0;
+        if (type >= 0) sequence = -1;
+        else if (sequence >= 0)
+        {
+            type = sequence++;
+            if (sequence > (int)KillMotion.Attack.NGWord) sequence = -1;
+        }
+        if (type < 0) return;
+        nextPreview = Time.time + 2.65f;
+        var attack = (KillMotion.Attack)type;
+        if (attack == KillMotion.Attack.NGWord) Play(attack, null, local);
+        else Play(attack, swap ? local : dummy, swap ? dummy! : local);
+        if (scene) Monitor(scene!, attack);
+        NebulaAPI.Logging.NebulaLogger("TanukiKillQA").Message("Preview " + attack + ", scene=" + (scene != null));
+    }
+
+    private static AudioClip? laser;
+    private static void Monitor(GameObject stage, KillMotion.Attack attack)
+    {
+        var source = stage.GetComponent<AudioSource>();
+        // The live ability already plays the beam in the world. Previewing
+        // only the overlay needs a local stand-in for that one sound.
+        if (attack == KillMotion.Attack.Laser && Constants.ShouldPlaySfx())
+        {
+            if (!laser)
+            {
+                var samples = MegaphoneSynth.Create(2);
+                laser = AudioClip.Create("PreviewBeam", samples.Length, 1, MegaphoneSynth.Rate, false);
+                laser.SetData(samples, 0);
+            }
+            source = stage.AddComponent<AudioSource>();
+            source.clip = laser;
+            source.outputAudioMixerGroup = SoundManager.Instance.SfxChannel;
+        }
+        var watcher = stage.AddComponent<Nebula.Behavior.ScriptBehaviour>();
+        var last = -1f;
+        var start = -1f;
+        bool fired = false;
+        watcher.UpdateHandler += () =>
+        {
+            var anim = stage.GetComponentInParent<OverlayKillAnimation>();
+            if (!anim) return;
+            if (start < 0) start = Time.time;
+            float t = Time.time - start;
+            if (attack == KillMotion.Attack.Laser && source && t >= KillMotion.Fire)
+            {
+                if (!fired) { source.Play(); fired = true; }
+                source.volume = .6f * Mathf.Clamp01((1.62f - t) / .3f);
+            }
+            if (t - last < .059f) return;
+            last = t;
+            var sound = source ? $"audio={source.isPlaying} at {source.time:F3} vol={source.volume:F2} sfx={Constants.ShouldPlaySfx()}" : "";
+            var k = anim.killerParts.cosmetics.currentBodySprite.BodySprite;
+            var v = anim.victimParts.cosmetics.currentBodySprite.BodySprite;
+            bool gun = false;
+            foreach (var r in anim.GetComponentsInChildren<SpriteRenderer>())
+                if (r.name == "ImpostorGun" && !r.forceRenderingOff && r.enabled && r.bounds.size.y > .1f) gun = true;
+            NebulaAPI.Logging.NebulaLogger("TanukiFrames").Message($"{t:F3} {sound} gun={gun} K={k.sprite?.name}/{k.forceRenderingOff} V={v.forceRenderingOff} {anim.victimParts.transform.localPosition} effects={stage.transform.childCount}");
+        };
+    }
+}

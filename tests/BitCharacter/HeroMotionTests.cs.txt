@@ -33,15 +33,44 @@ public static class HeroMotionTests
                 player.cosmetics.FlipX = true;
                 hero.LateUpdate();
                 Check(player.cosmetics.hat.FrontLayer.flipX && player.cosmetics.hat.BackLayer.flipX, "cape and body turn together");
-                player.MyPhysics.Animations.running = false;
-                foreach (string state in new[] { "idle", "up", "down", "vent" })
+                var animations = player.MyPhysics.Animations;
+                animations.running = false;
+                animations.ladder = true;
+                animations.Animator.Current = animations.group.ClimbUpAnim;
+                for (int i = 0; i < 26; i++)
                 {
-                    player.MyPhysics.Animations.ladder = state is "up" or "down";
-                    var sprite = state == "up" ? hat.Climb.GetSprite(1) : state == "down" ? hat.ClimbDown.GetSprite(0) : state == "vent" ? hat.EnterVent.GetSprite(0) : hat.Main.GetSprite(0);
+                    animations.Animator.NormalizedTime = (i + .5f) / 13;
+                    player.cosmetics.hat.FrontLayer.sprite = hat.Climb.GetSprite(0);
+                    HeroCostume.AfterCosmeticsUpdate(player.cosmetics.GetInstanceID());
+                    Check(node.enabled && ReferenceEquals(player.cosmetics.hat.FrontLayer.sprite, hat.Climb.GetSprite(i % 13)),
+                        "ascent follows both native ladder cycles and restores the native anchor");
+                }
+                animations.Animator.Current = animations.group.ClimbDownAnim;
+                Time.unscaledTime = 10;
+                hero.LateUpdate();
+                for (int i = 0; i < 12; i++)
+                {
+                    animations.Animator.NormalizedTime = 0;
+                    Time.unscaledTime = 10 + (i + .5f) / 12;
+                    HeroCostume.AfterCosmeticsUpdate(player.cosmetics.GetInstanceID());
+                    hero.LateUpdate();
+                    Check(node.enabled && hero.DescentFrame == i % 6 && ReferenceEquals(player.cosmetics.hat.FrontLayer.sprite, hat.ClimbDown.GetSprite(i % 6)),
+                        "slide cape advances even on a static native clip, including repeated callbacks");
+                }
+                animations.Animator.Current = new object();
+                animations.ladder = false;
+                foreach (string state in new[] { "idle", "vent" })
+                {
+                    var sprite = state == "vent" ? hat.EnterVent.GetSprite(0) : hat.Main.GetSprite(0);
                     player.cosmetics.hat.FrontLayer.sprite = sprite;
                     HeroCostume.AfterCosmeticsUpdate(player.cosmetics.GetInstanceID());
-                    Check(node.enabled && ReferenceEquals(player.cosmetics.hat.FrontLayer.sprite, sprite), "native ladder/down/idle/vent selection and synchronizer restored");
+                    Check(node.enabled && hero.DescentFrame == -1 && ReferenceEquals(player.cosmetics.hat.FrontLayer.sprite, sprite), "native idle/vent selection and synchronizer restored");
                 }
+                Time.unscaledTime = 12.3f;
+                animations.Animator.Current = animations.group.ClimbDownAnim;
+                hero.LateUpdate();
+                Check(hero.DescentFrame == 0, "a new slide starts with a fresh cloth cycle");
+                animations.Animator.Current = new object();
                 player.MyPhysics.Animations.running = true;
                 player.MyPhysics.Animations.Animator.NormalizedTime = float.NaN;
                 hero.LateUpdate();
@@ -50,6 +79,6 @@ public static class HeroMotionTests
             Check(node.enabled && !player.Body.forceRenderingOff && player.cosmetics.hat.Hat!.ProductId == "original-hat", "hero expiry restores wardrobe and native rendering");
         }
         Check(HeroCostumeMotion.Frame(float.PositiveInfinity, 12) == 0 && HeroCostumeMotion.Frame(-.25f, 12) == 9, "nonfinite and negative animation times handled");
-        Console.WriteLine("PASS both hero motions: twelve walk/cape frames, post-NoS ordering, fixed attachment, flip, ladder up/down/vent restoration and expiry");
+        Console.WriteLine("PASS both heroes: 12 walk, 13 ascent and 6 descent poses, post-NoS ordering, flip, transitions, vent and expiry");
     }
 }

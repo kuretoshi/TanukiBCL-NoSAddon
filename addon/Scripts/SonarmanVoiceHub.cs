@@ -18,16 +18,18 @@ public static class SonarmanVoiceHub
 {
     private static object? game;
     private static SharedVoiceBridge? bridge;
-    private static double retryAt, sendAt, nextPoll;
+    private static double retryAt, sendAt, nextPoll, lastSample;
+    private static bool speaking;
     private static readonly Dictionary<byte, SonarmanSignal> signals = new();
-    private static readonly RemoteProcess<byte> PulseRpc = new("TanukiSonarmanSpeechPulseV1",(id,_) => Receive(id));
+    private static readonly RemoteProcess<(byte id, bool speaking)> SpeechRpc = new("TanukiSonarmanSpeechV2",
+        (data, _) => Receive(data.id, data.speaking));
     private static double Now => Time.unscaledTimeAsDouble;
     public static void Preprocess(NebulaPreprocessor preprocessor) { }
     private static void Scope()
     {
         if (ReferenceEquals(game,NebulaAPI.CurrentGame)) return;
         bridge?.Dispose(); bridge = null; signals.Clear();
-        retryAt = sendAt = nextPoll = 0; game = NebulaAPI.CurrentGame;
+        speaking = false; retryAt = sendAt = nextPoll = lastSample = 0; game = NebulaAPI.CurrentGame;
     }
     public static void Update()
     {
@@ -40,7 +42,7 @@ public static class SonarmanVoiceHub
         bool active = inTaskPhase && current?.LocalPlayer != null && current.GetAllPlayers().Any(p =>
             p.Role?.GetAbility<Sonarman.Ability>()?.Scanning == true || p.Role?.GetAbility<HeroAbility>()?.PerkSonar?.Scanning == true);
         if (!active || current!.LocalPlayer.IsDead || current.LocalPlayer.IsDisconnected)
-        { bridge?.Dispose(); bridge = null; return; }
+        { speaking = false; signals.Clear(); bridge?.Dispose(); bridge = null; return; }
         if (bridge == null && Now >= retryAt)
         {
             retryAt = Now + 1;
@@ -50,24 +52,41 @@ public static class SonarmanVoiceHub
         if (bridge == null) return;
         try
         {
-            if (!bridge.TryReadSample(out _,out double rms,out bool enabled) || !enabled || rms < .01 || Now < sendAt) return;
-            sendAt = Now + .2;
-            PulseRpc.Invoke(current.LocalPlayer.PlayerId);
+            if (bridge.TryReadSample(out _,out double rms,out bool enabled))
+            {
+                // Each scanner already reads the host feed. Echoing it as a PC
+                // update could turn a microphone back on after a newer stop.
+                if (bridge.LatestFromHostRelay) { speaking = false; return; }
+                lastSample = Now;
+                Publish(current.LocalPlayer.PlayerId, enabled && rms >= .01);
+            }
+            else if (Now - lastSample > .15) Publish(current.LocalPlayer.PlayerId, false);
         }
         catch (Exception ex)
-        { bridge.Dispose(); bridge = null; NebulaAPI.Logging.NebulaLogger("TanukiSonarman").Error(ex.Message); }
+        {
+            bridge.Dispose(); bridge = null;
+            Publish(current.LocalPlayer.PlayerId, false);
+            NebulaAPI.Logging.NebulaLogger("TanukiSonarman").Error(ex.Message);
+        }
     }
-    private static void Receive(byte id)
+    private static void Publish(byte id, bool active)
+    {
+        // Send both edges immediately; throttle only the sustained-voice heartbeat.
+        if (active == speaking && (!active || Now < sendAt)) return;
+        speaking = active;
+        sendAt = Now + .15;
+        SpeechRpc.Invoke((id, active));
+    }
+    private static void Receive(byte id, bool active)
     {
         Scope();
         var player = NebulaAPI.CurrentGame?.GetPlayer(id);
         if (player == null || player.IsDead || player.IsDisconnected) return;
-        var p = player.TruePosition;
-        signals[id] = new(id,p.x,p.y,Now);
+        signals[id] = new(Now, active);
     }
     public static bool TryRead(byte id, ref double seen, out SonarmanSignal signal)
     {
-        if (!signals.TryGetValue(id,out signal) || signal.Time <= seen || Now-signal.Time > .75) return false;
+        if (!signals.TryGetValue(id,out signal) || signal.Time <= seen || Now-signal.Time > SonarmanRound.SignalLifetime) return false;
         seen = signal.Time;
         return true;
     }

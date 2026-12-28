@@ -23,12 +23,13 @@ public sealed class HeroZiplineVisual : IDisposable
 
     private static Sprite[] Load(HeroKind kind)
     {
-        if (sprites[(int)kind] != null) return sprites[(int)kind]!;
+        var cached = sprites[(int)kind];
+        if (cached != null && cached[0] != null && cached[0].texture != null) return cached;
         string name = kind == HeroKind.Super ? "SuperZipline.png" : "EvilZipline.png";
-        return sprites[(int)kind] = LoadFrames("Heroes/" + name, FilterMode.Bilinear);
+        return sprites[(int)kind] = LoadFrames("Heroes/" + name, FilterMode.Bilinear, HeroCostumeMotion.ZiplineFrames);
     }
 
-    internal static Sprite[] LoadFrames(string resource, FilterMode filter)
+    internal static Sprite[] LoadFrames(string resource, FilterMode filter, int frameCount = 4)
     {
         using var stream = Virial.NebulaAPI.GetAddon("tanuki.bcl.roles")?.GetResource(resource)?.AsStream()
             ?? throw new InvalidOperationException("Zipline sprite is missing: " + resource);
@@ -36,12 +37,12 @@ public sealed class HeroZiplineVisual : IDisposable
         stream.CopyTo(bytes);
         var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false) { filterMode = filter };
         GraphicsHelper.LoadImage(texture, bytes.ToArray(), false);
-        if (texture.width != 1200 || texture.height != 375)
+        if (texture.width != frameCount * 300 || texture.height != 375)
         {
             UnityEngine.Object.Destroy(texture);
-            throw new InvalidOperationException("Hero zipline strip must contain four 300x375 poses.");
+            throw new InvalidOperationException(resource + " must contain " + frameCount + " 300x375 poses.");
         }
-        var frames = new Sprite[4];
+        var frames = new Sprite[frameCount];
         for (int i = 0; i < frames.Length; i++)
             frames[i] = Sprite.Create(texture, new Rect(i * 300, 0, 300, 375), new Vector2(.53f, .575f), 112.875f);
         return frames;
@@ -78,7 +79,7 @@ public sealed class HeroZiplineVisual : IDisposable
         var frames = Load(kind);
         var layer = player.cosmetics;
         var front = layer.hat.FrontLayer;
-        FrameIndex = HeroCostumeMotion.Frame((Time.unscaledTime - started) / .56f, 4);
+        FrameIndex = HeroCostumeMotion.TimedFrame(Time.unscaledTime - started, frames.Length);
         front.sprite = frames[FrameIndex];
         front.flipX = layer.FlipX;
         layer.hat.BackLayer.sprite = null!;
@@ -88,7 +89,7 @@ public sealed class HeroZiplineVisual : IDisposable
         position.z = layer.hat.transform.localPosition.z;
         layer.hat.transform.localPosition = position;
         layer.hat.transform.localRotation = Quaternion.identity;
-        // All four seated poses have a separate palm at pixel (220,55).
+        // All seated poses have a separate palm at pixel (220,55).
         // Bind that point to the game's moving grip, preserving depth. Rebase
         // first on every update so repeated late callbacks cannot accumulate.
         AlignGrip(layer.hat.transform, front, current);

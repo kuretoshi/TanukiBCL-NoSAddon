@@ -16,7 +16,7 @@ using Player = Virial.Game.Player;
 
 namespace TanukiBCL.Roles;
 
-public sealed class WallEar : DefinedSingleAbilityRoleTemplate<WallEar.Ability>, DefinedRole, IAssignableDocument
+public sealed class WallEar : DefinedSingleAbilityRoleTemplate<WallEar.Ability>, DefinedRole, IAnimatedRoleDocument
 {
     private static readonly IntegerConfiguration Maximum = NebulaAPI.Configurations.Configuration("options.role.tanukiWallEar.maximum", (1, 10), 3);
     private static readonly FloatConfiguration Cooldown = NebulaAPI.Configurations.Configuration(
@@ -30,7 +30,7 @@ public sealed class WallEar : DefinedSingleAbilityRoleTemplate<WallEar.Ability>,
         ConfigurationHolder.AddTags(AddonRoleTag.Tag);
     }
     Virial.Media.Image? DefinedAssignable.IconImage => WallEarVisual.Icon;
-    bool IAssignableDocument.HasTips => true;
+    void IAnimatedRoleDocument.DrawGuide(RoleGuide guide) => guide.Listen();
     public override Ability CreateAbility(Player player, int[] arguments) => new(player);
     AbilityAssignmentStatus DefinedRole.AssignmentStatus => AbilityAssignmentStatus.CanLoadToMadmate;
     MultipleAssignmentType DefinedRole.MultipleAssignment => MultipleAssignmentType.Allowed;

@@ -15,7 +15,7 @@ internal sealed class HeroTaskRole : RuntimeSingleAbilityAssignable<HeroAbility>
     RoleTaskType RuntimeRole.TaskType => RoleTaskType.RoleTask;
 }
 
-public sealed class SuperHero : DefinedSingleAbilityRoleTemplate<HeroAbility>, DefinedRole, IAssignableDocument
+public sealed class SuperHero : DefinedSingleAbilityRoleTemplate<HeroAbility>, DefinedRole, IAnimatedRoleDocument
 {
     private static readonly HeroRoleSettings Options = new("tanukiSuperHero");
     public static readonly SuperHero MyRole = new();
@@ -26,7 +26,7 @@ public sealed class SuperHero : DefinedSingleAbilityRoleTemplate<HeroAbility>, D
         ConfigurationHolder.AddTags(AddonRoleTag.Tag);
     }
     Virial.Media.Image? DefinedAssignable.IconImage => HeroVisual.SuperIcon;
-    bool IAssignableDocument.HasTips => true;
+    void IAnimatedRoleDocument.DrawGuide(RoleGuide guide) => guide.Hero(false);
     public override HeroAbility CreateAbility(Player player, int[] arguments) => new(player, HeroKind.Super, Options);
     RuntimeRole RuntimeAssignableGenerator<RuntimeRole>.CreateInstance(Player player, int[] arguments) =>
         HeroMode.IsSelected ? new HeroTaskRole(player, this, arguments) : new RuntimeSingleAbilityAssignable<HeroAbility>(player, this, arguments);
@@ -34,7 +34,7 @@ public sealed class SuperHero : DefinedSingleAbilityRoleTemplate<HeroAbility>, D
     MultipleAssignmentType DefinedRole.MultipleAssignment => MultipleAssignmentType.AsUniqueKillAbility;
 }
 
-public sealed class EvilHero : DefinedSingleAbilityRoleTemplate<HeroAbility>, DefinedRole, IAssignableDocument
+public sealed class EvilHero : DefinedSingleAbilityRoleTemplate<HeroAbility>, DefinedRole, IAnimatedRoleDocument
 {
     private static readonly HeroRoleSettings Options = new("tanukiEvilHero");
     public static readonly EvilHero MyRole = new();
@@ -45,7 +45,7 @@ public sealed class EvilHero : DefinedSingleAbilityRoleTemplate<HeroAbility>, De
         ConfigurationHolder.AddTags(AddonRoleTag.Tag);
     }
     Virial.Media.Image? DefinedAssignable.IconImage => HeroVisual.EvilIcon;
-    bool IAssignableDocument.HasTips => true;
+    void IAnimatedRoleDocument.DrawGuide(RoleGuide guide) => guide.Hero(true);
     public override HeroAbility CreateAbility(Player player, int[] arguments) => new(player, HeroKind.Evil, Options);
     RuntimeRole RuntimeAssignableGenerator<RuntimeRole>.CreateInstance(Player player, int[] arguments) =>
         HeroMode.IsSelected ? new HeroTaskRole(player, this, arguments) : new RuntimeSingleAbilityAssignable<HeroAbility>(player, this, arguments);

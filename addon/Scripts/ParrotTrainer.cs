@@ -16,7 +16,7 @@ using Player = Virial.Game.Player;
 
 namespace TanukiBCL.Roles;
 
-public sealed class ParrotTrainer : DefinedSingleAbilityRoleTemplate<ParrotTrainer.Ability>, DefinedRole, IAssignableDocument
+public sealed class ParrotTrainer : DefinedSingleAbilityRoleTemplate<ParrotTrainer.Ability>, DefinedRole, IAnimatedRoleDocument
 {
     private static readonly IntegerConfiguration Maximum = NebulaAPI.Configurations.Configuration("options.role.tanukiParrot.maximum", (1, 5), 2);
     private static readonly FloatConfiguration Seconds = NebulaAPI.Configurations.Configuration(
@@ -31,7 +31,7 @@ public sealed class ParrotTrainer : DefinedSingleAbilityRoleTemplate<ParrotTrain
         ConfigurationHolder!.Illustration = ParrotVisual.Icon; ConfigurationHolder.AddTags(AddonRoleTag.Tag);
     }
     Virial.Media.Image? DefinedAssignable.IconImage => ParrotVisual.Icon;
-    bool IAssignableDocument.HasTips => true;
+    void IAnimatedRoleDocument.DrawGuide(RoleGuide guide) => guide.Parrot();
     public override Ability CreateAbility(Player player, int[] arguments) => new(player);
     AbilityAssignmentStatus DefinedRole.AssignmentStatus => AbilityAssignmentStatus.CanLoadToMadmate;
     MultipleAssignmentType DefinedRole.MultipleAssignment => MultipleAssignmentType.Allowed;

@@ -13,12 +13,14 @@ public sealed class SonarmanVisual : IDisposable
     private readonly Material material;
     private readonly Transform scan;
     private readonly LineRenderer pulse;
-    private readonly AudioSource sound;
+    private readonly AudioSource? sound;
     private readonly List<Mesh> meshes = new();
-    private readonly GameObject[] dots = new GameObject[24];
+    private readonly GameObject[] dots;
     private static Sprite? disc;
-    public SonarmanVisual()
+    public SonarmanVisual() : this(false) { }
+    private SonarmanVisual(bool forGuide)
     {
+        dots = new GameObject[forGuide ? 1 : 24];
         root = new GameObject("TanukiSonarmanRadar");
         root.layer = LayerMask.NameToLayer("Objects");
         material = new Material(Shader.Find("Sprites/Default"));
@@ -35,6 +37,7 @@ public sealed class SonarmanVisual : IDisposable
             Disk(dot.transform,"Light",.105f,new Color(.82f,1f,.56f),-.01f);
             dot.SetActive(false); dots[i] = dot;
         }
+        if (forGuide) return;
         sound = SonarmanSound.Create(root);
         Ping();
     }
@@ -155,15 +158,90 @@ public sealed class SonarmanVisual : IDisposable
         texture.Apply(false,true);
         return disc = Sprite.Create(texture,new(0,0,32,32),new(.5f,.5f),32f);
     }
-    public void Ping() => SonarmanSound.Ping(sound);
+
+    // NoS presentations accept sprites. Bake the actual gameplay renderers once into
+    // four transparent tiles so the timeline can animate them without a live ability.
+    internal static class Guide
+    {
+        private const int Tile = 256;
+        private const float Span = 2 * Radius + .1f;
+        internal const float Width = 1.4f, Rim = Width * Radius / Span;
+        private static readonly Sprite?[] layers = new Sprite?[4];
+        internal static readonly Virial.Media.Image Face = Layer(0), Sweep = Layer(1), Wave = Layer(2), Signal = Layer(3);
+        private static Virial.Media.Image Layer(int index) => new Nebula.Utilities.WrapSpriteLoader(() =>
+        {
+            if (!VoiceRoleIcons.IsAlive(layers[index])) Bake();
+            return layers[index]!;
+        });
+        private static void Bake()
+        {
+            using var radar = new SonarmanVisual(true);
+            var cameraObject = new GameObject("TanukiSonarGuideCamera");
+            var previous = RenderTexture.active;
+            var target = RenderTexture.GetTemporary(Tile * 2, Tile * 2, 16, RenderTextureFormat.ARGB32,
+                RenderTextureReadWrite.Default, 4);
+            try
+            {
+                // A narrow depth interval behind the world isolates the four tiles.
+                var camera = cameraObject.AddComponent<Camera>();
+                camera.enabled = false;
+                camera.transform.position = new Vector3(0, 0, -514);
+                camera.orthographic = true;
+                camera.orthographicSize = Span;
+                camera.aspect = 1;
+                camera.nearClipPlane = 1;
+                camera.farClipPlane = 3;
+                camera.cullingMask = 1 << radar.root.layer;
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = Color.clear;
+                camera.targetTexture = target;
+                radar.root.transform.position = new Vector3(-Span/2, -Span/2, -512);
+                radar.scan.localPosition = new Vector3(Span, 0, 0);
+                radar.pulse.transform.localPosition = new Vector3(0, Span, 0);
+                radar.pulse.startColor = radar.pulse.endColor = WaveColor(0);
+                radar.dots[0].transform.localPosition = new Vector3(Span, Span, 0);
+                radar.dots[0].SetActive(true);
+                camera.Render();
+                camera.targetTexture = null;
+                RenderTexture.active = target;
+                var atlas = new Texture2D(Tile * 2, Tile * 2, TextureFormat.RGBA32, false);
+                atlas.ReadPixels(new Rect(0, 0, Tile * 2, Tile * 2), 0, 0, false);
+                // Sprites/Default writes premultiplied RGB. Undo it for the next sprite pass.
+                Color32[] pixels = atlas.GetPixels32();
+                for (int i = 0; i < pixels.Length; i++)
+                {
+                    var c = pixels[i];
+                    if (c.a == 0 || c.a == 255) continue;
+                    pixels[i] = new Color32(Straight(c.r,c.a), Straight(c.g,c.a), Straight(c.b,c.a), c.a);
+                }
+                atlas.SetPixels32(pixels);
+                atlas.Apply(false, true);
+                for (int i = 0; i < layers.Length; i++)
+                    layers[i] = Sprite.Create(atlas, new Rect(i%2*Tile, i/2*Tile, Tile, Tile),
+                        new Vector2(.5f,.5f), Tile, 0, SpriteMeshType.FullRect);
+            }
+            finally
+            {
+                radar.root.SetActive(false);
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(target);
+                UnityEngine.Object.Destroy(cameraObject);
+            }
+        }
+        private static byte Straight(byte value, byte alpha) => (byte)Math.Min(255, (value * 255 + alpha/2) / alpha);
+    }
+    internal static float Angle(float phase) => 90f-phase*360f;
+    internal static float WaveSize(float phase) => .08f+phase*.92f;
+    private static Color WaveColor(float phase) => new(.4f,1f,.55f,.35f*(1f-phase));
+    public void Ping() { if (sound != null) SonarmanSound.Ping(sound); }
     public void Update(float x,float y,float phase,IReadOnlyList<SonarmanMark> marks)
     {
         if (root == null) return;
         root.transform.position = new Vector3(x,y+.25f,-.5f);
-        scan.localEulerAngles = new(0,0,90f-phase*360f);
-        float wave = .08f+phase*.92f;
+        scan.localEulerAngles = new(0,0,Angle(phase));
+        float wave = WaveSize(phase);
         pulse.transform.localScale = new(wave,wave,1);
-        pulse.startColor = pulse.endColor = new Color(.4f,1f,.55f,.35f*(1f-phase));
+        pulse.startColor = pulse.endColor = WaveColor(phase);
         for (int i = 0; i < dots.Length; i++)
         {
             bool visible = i < marks.Count;

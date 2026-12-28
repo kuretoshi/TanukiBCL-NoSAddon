@@ -31,18 +31,23 @@ public static class HeroZiplineTests
             {
                 var frames=new HashSet<int>();
                 hero.LateUpdate();
-                for(int i=0;i<4;i++)
+                for(int i=0;i<12;i++)
                 {
-                    Time.unscaledTime=200+(i+.5f)*.14f;
+                    Time.unscaledTime=200+(i+.5f)/12f;
                     HeroCostume.AfterCosmeticsUpdate(player.cosmetics.GetInstanceID());
                     frames.Add(player.cosmetics.hat.FrontLayer.sprite.GetInstanceID());
+                    Check(hero.ZiplineFrame==i,"all hanging layers use the same time step");
                     Grip(player,hand);
                     var y=player.cosmetics.hat.transform.position.y;
                     hero.LateUpdate();Grip(player,hand);
                     Check(Math.Abs(player.cosmetics.hat.transform.position.y-y)<.0001f,"repeated callbacks do not accumulate zipline offset");
                     Check(player.cosmetics.hat.transform.localPosition.z==.2f,"zipline anchor preserves draw depth without accumulating node z offset");
                 }
-                Check(frames.Count==4 && hand.forceRenderingOff && !other.handRenderer.forceRenderingOff,"four cape frames with only the rider's native hand hidden");
+                Time.unscaledTime=201;
+                hero.LateUpdate();
+                Check(hero.ZiplineFrame==0,"one second wraps the ride pose without moving the grip");
+                Grip(player,hand);
+                Check(frames.Count==12 && hand.forceRenderingOff && !other.handRenderer.forceRenderingOff,"twelve hanging poses with only the rider's native hand hidden");
                 player.cosmetics.FlipX=true;hand.transform.position=new(-12,8,.4f);hero.LateUpdate();Grip(player,hand);
                 Check(player.cosmetics.hat.FrontLayer.flipX,"leftward travel mirrors the hanging pose");
                 ship.Zipline.playerIdHands.Remove(7);
@@ -68,6 +73,6 @@ public static class HeroZiplineTests
             }
         }
         ShipStatus.Instance=null;Time.unscaledTime=100;
-        Console.WriteLine("PASS both hero ziplines: four cape frames, grip anchor/flip, no drift, separate riders, arrival/cancel, pooled hand reuse, death, map reset and mid-ride expiry");
+        Console.WriteLine("PASS both hero ziplines: twelve hanging poses, grip anchor/flip, no drift, separate riders, arrival/cancel, pooled hand reuse, death, map reset and mid-ride expiry");
     }
 }

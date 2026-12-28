@@ -153,9 +153,9 @@ foreach(var kind in new[]{HeroKind.Super,HeroKind.Evil}) foreach(var slot in new
         return new CosmicImage {Address=address,Length=length};
     }
     if(slot==HeroCostumeSlot.Visor)
-    { MoreCosmic.AllVisors[CosmicVisor.IdToProductId(name)]=new(){Main=Fixture("Main",1),Move=Fixture("Move",12),Climb=Fixture("Climb",2),ClimbDown=Fixture("ClimbDown",1),EnterVent=Fixture("EnterVent",1)};MoreCosmic.AllVisors[CosmicVisor.IdToProductId(name+"Zipline")]=new(){Main=Fixture("Zipline",4)}; }
+    { MoreCosmic.AllVisors[CosmicVisor.IdToProductId(name)]=new(){Main=Fixture("Main",1),Move=Fixture("Move",12),Climb=Fixture("Climb",13),ClimbDown=Fixture("ClimbDown",6),EnterVent=Fixture("EnterVent",1)};MoreCosmic.AllVisors[CosmicVisor.IdToProductId(name+"Zipline")]=new(){Main=Fixture("Zipline",12)}; }
     else
-    { MoreCosmic.AllHats[CosmicHat.IdToProductId(name)]=new(){Main=Fixture("Main",1),Move=Fixture("Move",12),Climb=Fixture("Climb",2),ClimbDown=Fixture("ClimbDown",1),EnterVent=Fixture("EnterVent",1)};MoreCosmic.AllHats[CosmicHat.IdToProductId(name+"Zipline")]=new(){Main=Fixture("Zipline",4)}; }
+    { MoreCosmic.AllHats[CosmicHat.IdToProductId(name)]=new(){Main=Fixture("Main",1),Move=Fixture("Move",12),Climb=Fixture("Climb",13),ClimbDown=Fixture("ClimbDown",6),EnterVent=Fixture("EnterVent",1)};MoreCosmic.AllHats[CosmicHat.IdToProductId(name+"Zipline")]=new(){Main=Fixture("Zipline",12)}; }
 }
 int coldDecodes=Nebula.Utilities.GraphicsHelper.Decodes, coldWidthReads=UnityEngine.Texture2D.WidthReads;
 var cacheFrame=HeroPartSprites.Get(HeroKind.Super,HeroCostumeSlot.Skin,"Main:0")!;
@@ -172,6 +172,29 @@ int hotDecodes=Nebula.Utilities.GraphicsHelper.Decodes;
 for(int i=0;i<1000;i++) HeroPartSprites.Get(HeroKind.Super,HeroCostumeSlot.Skin,"Move:"+(i%12));
 Check(Nebula.Utilities.GraphicsHelper.Decodes==hotDecodes,"Animation updates never reopen already loaded strips");
 Check(HeroPartSprites.Get(HeroKind.Super,HeroCostumeSlot.Skin,"Main:-1")==null && HeroPartSprites.Get(HeroKind.Super,HeroCostumeSlot.Skin,"invalid")==null && Nebula.Utilities.GraphicsHelper.Decodes==hotDecodes,"Malformed poses do not load images");
+foreach(var kind in new[]{HeroKind.Super,HeroKind.Evil})
+{
+    int before=Nebula.Utilities.GraphicsHelper.Decodes;
+    for(int i=0;i<24;i++)
+    {
+        int frame=i%12;
+        var shift=HeroPartSprites.HeadOffset(kind,"Move:"+frame);
+        Check(Math.Abs(shift.x*112.875f-frame)<.001f && Math.Abs(shift.y*112.875f-2*frame)<.001f,
+            "Static accessories track the helmet center without accumulating displacement");
+    }
+    Check(Nebula.Utilities.GraphicsHelper.Decodes-before<=2,"Accessory tracking reuses the two helmet strips");
+}
+Console.WriteLine("PASS both heroes: static accessory offsets follow all twelve helmet positions across wraparound.");
+foreach(var kind in new[]{HeroKind.Super,HeroKind.Evil})
+foreach(var (pose,length) in new[]{("Climb",13),("ClimbDown",6),("Zipline",12)})
+{
+    int before=Nebula.Utilities.GraphicsHelper.Decodes;
+    for(int i=0;i<length;i++)
+        Check(HeroPartSprites.Get(kind,HeroCostumeSlot.Skin,pose+":"+i)!=null,"Every travel pose exists");
+    Check(HeroPartSprites.Get(kind,HeroCostumeSlot.Skin,pose+":"+length)==null &&
+          Nebula.Utilities.GraphicsHelper.Decodes==before+1,"Travel poses share one bounded strip per action");
+}
+Console.WriteLine("PASS both heroes: 13 climbing, 6 sliding and 12 zipline frames loaded once per action.");
 string retryPath="MoreCosmic/hats/TanukiBCL_EvilHeroSkin_EnterVent.png";
 Nebula.Modules.NebulaAddon.Resources[retryPath]=new byte[]{0};
 try {HeroPartSprites.Get(HeroKind.Evil,HeroCostumeSlot.Skin,"EnterVent:0");throw new Exception("Broken strip must fail");}catch(System.IO.IOException) { }

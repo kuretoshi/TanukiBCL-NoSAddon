@@ -12,7 +12,10 @@ if (args.Length == 1 && args[0] == "--ng-mode-test") { NGWordModeTests.Run(Check
 if (args.Length == 1 && args[0] == "--ng-files-test") { NGWordTests.Run(Check); NGWordFileTests.Run(Check); return; }
 if (args.Length == 1 && args[0] == "--hero-phrase-test") { HeroPhraseTests.Run(Check); HeroTransformTests.Run(Check); return; }
 
+if (args.Length == 1 && args[0] == "--kill-motion-test") { KillMotionTests.Run(Check); return; }
+
 static void Check(bool ok, string name) { if (!ok) throw new Exception(name); }
+KillMotionTests.Run(Check);
 VoiceCamouflageTests.Run(Check);
 VoiceJammingTests.Run(Check);
 CloneTests.Run(Check);

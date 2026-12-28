@@ -11,14 +11,73 @@ import json
 import sys
 import numpy as np
 from PIL import Image
-from hero_part_art import render
+from hero_part_art import CLIMB, PALETTES, RUN, render
 from zipline_layout import components
 
 if not hasattr(Image.Image,'get_flattened_data'):
     Image.Image.get_flattened_data=Image.Image.getdata
 ROOT=Path(__file__).resolve().parent.parent
 SLOTS=('Skin','Hat','Visor')
-POSES={'Main':1,'Move':12,'Climb':2,'ClimbDown':1,'EnterVent':1,'Zipline':4}
+POSES={'Main':1,'Move':12,'Climb':13,'ClimbDown':6,'EnterVent':1,'Zipline':12}
+FREE_FPS = 12
+
+
+def check_run(kind, frames, merged):
+    # A twelve-cell strip can still depict a shuffle. Check the actual pixels
+    # at both extensions, both footfalls and the two passes under the belt.
+    assert len(RUN) == POSES['Move']
+    assert len({hashlib.sha256(f.tobytes()).digest() for f in merged['Move']}) == len(RUN)
+    def boot_x(rgba, key):
+        color = bytes.fromhex(PALETTES[kind][key][1:])
+        # At peak extension the belt is above this row, leaving only boot trim.
+        _, x = np.nonzero((rgba[246:, :, :3] == list(color)).all(axis=2))
+        assert x.size > 0, (kind, 'missing boot', key)
+        return x.mean()
+
+    soles = []
+    for i, ((dx, dy), _, _) in enumerate(RUN):
+        for slot in ('Hat', 'Visor'):
+            idle = frames[slot]['Main'][0]
+            expected = Image.new('RGBA', idle.size)
+            expected.paste(idle, (dx, dy))
+            assert frames[slot]['Move'][i].tobytes() == expected.tobytes(), (kind, i, slot, 'head alignment')
+        frame = merged['Move'][i]
+        assert len(components(frame)) == 1, (kind, i, 'detached part')
+        rgba = np.asarray(frame)
+        soles.append(np.nonzero(rgba[:, :, 3] >= 128)[0].max() + 1)
+        if i not in (1, 7):
+            continue
+        spread = boot_x(rgba, 'trim') - boot_x(rgba, 'trimshade')
+        assert (spread < -85 if i == 1 else spread > 85), (kind, i, 'stride', spread)
+    for first in (0, 6):
+        assert soles[first+1] < 290, (kind, 'no flight', soles)
+        assert all(306 <= y <= 310 for y in soles[first+4:first+6]), (kind, 'contact', soles)
+
+
+def check_travel(kind, merged):
+    assert len(CLIMB) == POSES['Climb']
+    for pose in ('Climb', 'ClimbDown', 'Zipline'):
+        tiles = merged[pose]
+        assert len({hashlib.sha256(f.tobytes()).digest() for f in tiles}) == POSES[pose], (kind, pose, 'duplicate frames')
+        for i, frame in enumerate(tiles):
+            parts = components(frame)
+            expected = [(220, 55)] if pose == 'Zipline' else (
+                [(97, 101), (233, 101)] if pose == 'ClimbDown' else CLIMB[i][1:3])
+            assert len(parts) == 1 + len(expected), (kind, pose, i, 'hands must be separate')
+            hands = sorted(p['bounds'] for p in parts[1:])
+            for (x, y), (l, t, r, b) in zip(expected, hands):
+                assert abs((l+r)/2-x) <= 1 and abs((t+b)/2-y) <= 1, (kind, pose, i, 'grip moved')
+            if pose == 'ClimbDown':
+                # Check grips, helmet, pack and boots, excluding the cloth
+                # passing along the left side and just below the pack.
+                for box in ((0, 0, 300, 139), (135, 139, 195, 268), (0, 294, 300, 375)):
+                    assert tiles[0].crop(box).tobytes() == frame.crop(box).tobytes(), (kind, pose, i, 'slide drift')
+            elif pose == 'Climb' and i in (1, 7):
+                alpha = np.asarray(frame)[:, :, 3]
+                left, right = [np.nonzero(alpha[:, x:x+22] >= 128)[0].max() for x in (117, 176)]
+                assert (left-right >= 20 if i == 1 else right-left >= 20), (kind, i, 'ladder footfall')
+            elif pose == 'Zipline':
+                assert parts[0]['bounds'][1] - hands[0][3] >= 24, (kind, i, 'palm touches helmet')
 
 
 def main():
@@ -26,7 +85,7 @@ def main():
     def write(path,data):
         if check:
             assert path.read_bytes()==data,'Stale generated asset: '+str(path)
-        else:
+        elif not path.exists() or path.read_bytes()!=data:
             path.parent.mkdir(parents=True,exist_ok=True)
             path.write_bytes(data)
     def save(path,frames):
@@ -47,6 +106,10 @@ def main():
     contact=Image.new('RGBA',(1200,750),(56,65,70,255))
     animations={}
     for row,(kind,folder) in enumerate((('Super','HOb85tfub'),('Evil','0Wg0o9Ic'))):
+        driver = next(item for item in definition['Hats'] if item['Author']=='TanukiBCL' and item['Name']==kind+'Hero')
+        driver['FPS'] = FREE_FPS
+        driver['Climb']['Length'] = POSES['Climb']
+        driver['ClimbDown']['Length'] = POSES['ClimbDown']
         frames={slot:{pose:[] for pose in POSES} for slot in SLOTS};merged={pose:[] for pose in POSES}
         for pose,count in POSES.items():
             for i in range(count):
@@ -58,30 +121,27 @@ def main():
                     else: assert slot=='Visor' and pose in ('Climb','ClimbDown')
                     frames[slot][pose].append(frame);whole.alpha_composite(frame)
                 merged[pose].append(whole)
-                if pose=='Zipline':
-                    parts=components(whole);hand=max((p for p in parts[1:] if p['bounds'][3]<parts[0]['bounds'][1]),key=lambda p:p['area'])['bounds']
-                    assert abs((hand[0]+hand[2])/2-220)<=1 and abs((hand[1]+hand[3])/2-55)<=1,'Zipline grip moved'
             base=ROOT/'addon/MoreCosmic/hats/tWg4uMeMb'/folder
             legacy=ROOT/f'addon/Resources/Heroes/{kind}Zipline.png' if pose=='Zipline' else base/(pose+'.png')
             save(legacy,merged[pose])
         # Native guide height/feet are held for idle; walking head/visor never stretch.
         b=merged['Main'][0].getchannel('A').point(lambda a:255 if a>=128 else 0).getbbox()
         assert abs(b[1]-116)<=2 and abs(b[3]-308)<=2,(kind,'native idle vertical alignment',b)
-        for slot in ('Hat','Visor'):
-            assert all(frame.tobytes()==frames[slot]['Main'][0].tobytes() for frame in frames[slot]['Move']), 'Walking stretches head/visor'
-        assert len({hashlib.sha256(f.tobytes()).digest() for f in merged['Move']})==12,'Repeated walk frames'
+        check_run(kind, frames, merged)
+        check_travel(kind, merged)
         for col,frame in enumerate([merged['Main'][0]]+[frames[s]['Main'][0] for s in SLOTS]): contact.alpha_composite(frame,(300*col,375*row))
         animations[kind]=merged
         for slot in SLOTS:
             category='Visors' if slot=='Visor' else 'Hats';directory='visors' if slot=='Visor' else 'hats';address=f'TanukiHeroParts/{kind}{slot}'
-            item={'Name':kind+'Hero'+slot,'Author':'TanukiBCL','Package':'TanukiHeroes','IsHidden':True,'Adaptive':False,'FPS':1}
+            item={'Name':kind+'Hero'+slot,'Author':'TanukiBCL','Package':'TanukiHeroes','IsHidden':True,'Adaptive':False,'FPS':FREE_FPS}
             if category=='Hats': item.update(Bounce=False,HideHands=slot=='Skin')
             for pose,count in POSES.items():
                 save(ROOT/f'addon/MoreCosmic/{directory}/{address}/{pose}.png',frames[slot][pose])
                 image={'Address':f'{address}/{pose}.png'}
-                if count>1: image.update(Length=count,AnimSync=1)
+                if count>1: image.update(Length=count)
+                if pose in ('Move', 'Climb'): image.update(AnimSync=1)
                 if pose=='Zipline':
-                    helper={'Name':kind+'Hero'+slot+'Zipline','Author':'TanukiBCL','Package':'TanukiHeroes','IsHidden':True,'Adaptive':False,'FPS':1,'Main':image}
+                    helper={'Name':kind+'Hero'+slot+'Zipline','Author':'TanukiBCL','Package':'TanukiHeroes','IsHidden':True,'Adaptive':False,'FPS':FREE_FPS,'Main':image}
                     if category=='Hats': helper.update(Bounce=False,HideHands=slot=='Skin')
                 else: item[pose]=image
             item['ExitVent']=dict(item['EnterVent']);item['Exile']=dict(item['Main'])
@@ -98,14 +158,19 @@ def main():
                         assert strip.size==(300*count,375)
                         actual.alpha_composite(strip.crop((300*i,0,300*(i+1),375)))
                 assert actual.tobytes()==merged[pose][i].tobytes(),(kind,pose,i,'stored composition')
-        report['heroes'][kind]={'frames':21,'pieces':63,'completeParts':True,'nativeAnchorsVerified':True}
+        report['heroes'][kind]={'frames':sum(POSES.values()),'pieces':len(SLOTS)*sum(POSES.values()),'poses':POSES,'completeParts':True,'nativeAnchorsVerified':True}
     identities=set()
     for category in ('Hats','Visors'):
         for item in definition[category]:
             identity=(category,item['Author'],item['Name']);assert identity not in identities;identities.add(identity)
-            if item['Name'] not in names or item['Author']!='TanukiBCL': continue
+            if item['Package']!='TanukiHeroes' or item['Author']!='TanukiBCL': continue
             assert 'Main' in item and (category!='Hats' or 'Climb' in item)
-            assert item['Adaptive'] is False and item['IsHidden'] is True and item['FPS']==1
+            assert item['Adaptive'] is False and item['IsHidden'] is True and item['FPS']==FREE_FPS
+            for pose in ('Climb', 'ClimbDown', 'Move', 'Main'):
+                if pose not in item: continue
+                expected = 'Zipline' if pose=='Main' and item['Name'].endswith('Zipline') else pose
+                assert item[pose].get('Length',1)==POSES[expected], (item['Name'],pose)
+                assert item[pose].get('AnimSync',0)==int(pose in ('Move','Climb')), (item['Name'],pose)
             if category=='Hats': assert item['Bounce'] is False
             for image in (v for v in item.values() if isinstance(v,dict) and 'Address' in v):
                 path=Path(image['Address']);assert not path.is_absolute() and '..' not in path.parts
@@ -113,14 +178,20 @@ def main():
     write(definition_path,(json.dumps(definition,ensure_ascii=False,indent=2)+'\n').encode('utf8'))
     write(ROOT/'docs/artwork/hero-parts.json',(json.dumps(report,ensure_ascii=False,indent=2)+'\n').encode('utf8'))
     if not check:
+        (ROOT/'dist').mkdir(exist_ok=True)
         contact.save(ROOT/'dist/hero-independent-parts.png')
         for kind,merged in animations.items():
-            for pose in ('Move','Climb','Zipline'):
-                merged[pose][0].save(ROOT/f'dist/hero-{kind.lower()}-{pose.lower()}.gif',save_all=True,append_images=merged[pose][1:],duration=90 if pose=='Move' else 240,loop=0,disposal=2)
+            for pose in ('Move','Climb','ClimbDown','Zipline'):
+                # GIF delays are centiseconds. Round cumulative time, so each
+                # animation loop keeps its native duration to the nearest tick.
+                fps = 24 if pose in ('Move','Climb') else FREE_FPS
+                ticks = [round(i*100/fps) for i in range(POSES[pose]+1)]
+                duration = [10*(b-a) for a,b in zip(ticks,ticks[1:])]
+                merged[pose][0].save(ROOT/f'dist/hero-{kind.lower()}-{pose.lower()}.gif',save_all=True,append_images=merged[pose][1:],duration=duration,loop=0,disposal=2)
         for name in ('Super.png','Super.txt','Evil.png','Evil.txt'):
             old=ROOT/'addon/Resources/Heroes/Parts'/name
             if old.exists():old.unlink()
-    print('PASS independent NoS hero parts: 12 standard definitions, 36 PNG strips, 42 poses, complete layers, native height/feet, rigid walking head, unclipped art and fixed zipline grip.')
+    print('PASS both heroes: 14 definitions, 36 part strips, 90 poses, alternating steps and ladder grips, stable slide, fixed zipline palm.')
 
 
 if __name__=='__main__':main()

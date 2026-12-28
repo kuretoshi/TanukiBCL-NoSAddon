@@ -13,7 +13,7 @@ using UnityEngine;
 
 namespace TanukiBCL.Roles;
 
-public sealed class NGWord : DefinedModifierTemplate, DefinedAllocatableModifier, RoleFilter, IAssignableDocument
+public sealed class NGWord : DefinedModifierTemplate, DefinedAllocatableModifier, RoleFilter, IAnimatedRoleDocument
 {
     private static readonly BoolConfiguration Enabled = NebulaAPI.Configurations.Configuration("options.role.tanukiNGWord.enabled", false);
     private static readonly BoolConfiguration Meetings = NebulaAPI.Configurations.Configuration("options.role.tanukiNGWord.meetings", true);
@@ -41,7 +41,7 @@ public sealed class NGWord : DefinedModifierTemplate, DefinedAllocatableModifier
         NebulaAPI.Logging.NebulaLogger("TanukiSpeech").Message("NG all-player option=" + (bool)Enabled + "; config=" + DataSaver.DataSaverFolderPath);
     }
     Virial.Media.Image? DefinedAssignable.IconImage => ModifierIcons.NGWord;
-    bool IAssignableDocument.HasTips => true;
+    void IAnimatedRoleDocument.DrawGuide(RoleGuide guide) => guide.ForbiddenWord();
     bool ISpawnable.IsSpawnable => Enabled;
     string ICodeName.CodeName => "TNG";
     RoleFilter HasRoleFilter.RoleFilter => this;
@@ -161,7 +161,8 @@ public sealed class NGWord : DefinedModifierTemplate, DefinedAllocatableModifier
                 HeroSpeechHost.IsPresent(IntroCutscene.Instance) || HeroSpeechHost.IsPresent(ExileController.Instance)) return;
             if (HeroSpeechHost.IsPresent(MeetingHud.Instance) && !mode && !Meetings) return;
             used = true;
-            MyPlayer.Suicide(AddonDeathStates.NGWord, null, HeroSpeechHost.IsPresent(MeetingHud.Instance) ? KillParameter.MeetingKill : KillParameter.NormalKill);
+            var death = HeroSpeechHost.IsPresent(MeetingHud.Instance) ? KillParameter.MeetingKill : KillParameter.NormalKill;
+            MyPlayer.Suicide(AddonDeathStates.NGWord, null, death & ~KillParameter.WithOverlay);
         }
         [OnlyMyPlayer, EventPriority(EventPriority.High)]
         private void OnDeath(PlayerDieEvent ev)

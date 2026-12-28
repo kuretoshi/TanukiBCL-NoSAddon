@@ -13,6 +13,29 @@ namespace TanukiBCL.Roles;
 public sealed class BitCharacterVisual : IDisposable
 {
     public static readonly Image Icon = new WrapSpriteLoader(LoadIcon);
+    // Small previews use the existing readable icon, independent of any player's live outfit.
+    internal static readonly Image[] GuideStages = { Stage(16, true), Stage(21), Stage(28), Stage(40), Icon };
+    private static Image Stage(int width, bool monochrome = false)
+    {
+        Sprite? cached = null;
+        return new WrapSpriteLoader(() =>
+        {
+            if (VoiceRoleIcons.IsAlive(cached)) return cached!;
+            var source = LoadIcon().texture;
+            int srcWidth = source.width, srcHeight = source.height;
+            int height = width * srcHeight / srcWidth;
+            var preview = new Texture2D(width, height, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    var c = source.GetPixel((2 * x + 1) * srcWidth / (2 * width), (2 * y + 1) * srcHeight / (2 * height));
+                    if (monochrome) c.r = c.g = c.b = MathF.Round(c.grayscale * 3) / 3;
+                    preview.SetPixel(x, y, c);
+                }
+            preview.Apply(false, true);
+            return cached = Sprite.Create(preview, new(0, 0, width, height), new(.5f, .5f), width);
+        });
+    }
     private static Sprite? icon;
     private readonly HeroCostume costume;
     private readonly PlayerControl vanilla;
@@ -30,7 +53,7 @@ public sealed class BitCharacterVisual : IDisposable
     }
     private static Sprite LoadIcon()
     {
-        if (icon != null) return icon;
+        if (VoiceRoleIcons.IsAlive(icon)) return icon!;
         using var stream = NebulaAPI.GetAddon("tanuki.bcl.roles")?.GetResource("BitCharacter/Icon.png")?.AsStream()
             ?? throw new InvalidOperationException("Bit character icon is missing.");
         using var bytes = new System.IO.MemoryStream(); stream.CopyTo(bytes);

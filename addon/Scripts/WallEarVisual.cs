@@ -28,6 +28,7 @@ public sealed class WallEarVisual : IDisposable
         image.color = active ? new Color(.3f, 1, .7f) : nearby ? Color.white : new Color(1, 1, 1, .45f);
     }
     public void Dispose() { if (root != null) UnityEngine.Object.Destroy(root); }
+    internal static readonly Virial.Media.Image GuideImage = new Nebula.Utilities.WrapSpriteLoader(GetSprite);
     private static Sprite GetSprite()
     {
         if (sprite != null) return sprite;

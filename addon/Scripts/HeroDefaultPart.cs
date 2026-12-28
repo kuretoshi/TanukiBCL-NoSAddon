@@ -45,8 +45,21 @@ internal sealed class HeroDefaultPart : IHeroTransformationCostume
         }
         catch { Dispose(); throw; }
     }
-    internal static bool HidesProxy(PlayerControl player) => parts.TryGetValue(player.GetInstanceID(),out var group) &&
-        group.Any(p => p.driver != null && p.driver.IsActive && !p.disposed);
+    private static HeroDefaultPart? ActiveSkin(PlayerControl player) =>
+        parts.TryGetValue(player.GetInstanceID(), out var group)
+            ? group.FirstOrDefault(p => !p.disposed && p.driver != null && p.driver.IsActive)
+            : null;
+    internal static Vector2 AccessoryOffset(PlayerControl player, out bool hidesProxy, out bool rear)
+    {
+        var skin = ActiveSkin(player);
+        hidesProxy = skin != null;
+        rear = false;
+        if (skin == null) return default;
+        var pose = skin.Pose();
+        rear = pose.StartsWith("Climb");
+        return rear || pose.StartsWith("Move:") || pose.StartsWith("Zipline:")
+            ? HeroPartSprites.HeadOffset(skin.kind, pose) : default;
+    }
     private static void RefreshPlayer(PlayerControl player)
     {
         if (!parts.TryGetValue(player.GetInstanceID(),out var group)) return;
@@ -54,19 +67,18 @@ internal sealed class HeroDefaultPart : IHeroTransformationCostume
     }
     private string Pose()
     {
-        if (parts.TryGetValue(player.GetInstanceID(),out var group))
-        {
-            var basePart = group.FirstOrDefault(p => p.driver != null && p.driver.IsActive);
-            if (basePart?.driver?.ZiplineFrame is int zip && zip >= 0) return "Zipline:" + zip;
-        }
+        var basePart = ActiveSkin(player);
+        if (basePart?.driver?.ZiplineFrame is int zip && zip >= 0) return "Zipline:" + zip;
         // Read the current native animation directly. Building a sprite-to-pose
         // map here decoded every proxy pose on the first transformation.
         var animations = player.MyPhysics?.Animations;
         if (animations == null) return "Main:0";
         var current = animations.Animator.m_currAnim; var groupAnim = animations.group;
-        if (current == groupAnim.ClimbUpAnim) return "Climb:" + HeroCostumeMotion.Frame(animations.Animator.NormalizedTime,2);
-        if (current == groupAnim.ClimbDownAnim) return "ClimbDown:0";
-        if (current == groupAnim.RunAnim) return "Move:" + HeroCostumeMotion.Frame(animations.Animator.NormalizedTime,12);
+        if (current == groupAnim.ClimbUpAnim) return "Climb:" + HeroCostumeMotion.Frame(animations.Animator.NormalizedTime, HeroCostumeMotion.ClimbFrames);
+        if (current == groupAnim.ClimbDownAnim) return "ClimbDown:" + System.Math.Max(0, basePart?.driver?.DescentFrame ?? 0);
+        // External full-body costumes own their motion. Keep the original
+        // idle attachment for any default accessories used with those skins.
+        if (current == groupAnim.RunAnim && basePart != null) return "Move:" + HeroCostumeMotion.Frame(animations.Animator.NormalizedTime,12);
         if (current == groupAnim.EnterVentAnim || current == groupAnim.ExitVentAnim) return "EnterVent:0";
         return "Main:0";
     }
@@ -80,8 +92,12 @@ internal sealed class HeroDefaultPart : IHeroTransformationCostume
             basis.forceRenderingOff = true;
             player.cosmetics.hat.BackLayer.forceRenderingOff = true;
         }
-        var frame = HeroPartSprites.Get(kind,slot,Pose());
         renderer.enabled = false;
+        var pose = Pose();
+        // The rear-facing strips contain no glass. Avoid decoding a full
+        // transparent 13-cell texture when someone first reaches a ladder.
+        if (slot == HeroCostumeSlot.Visor && pose.StartsWith("Climb")) return;
+        var frame = HeroPartSprites.Get(kind,slot,pose);
         if (frame == null) return;
         if (!ReferenceEquals(sprite?.Frame,frame) || sprite!.Sprite == null || sprite.Sprite.texture == null)
         {

@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="768" viewBox="0 0 768 768">
+  <title>タヌキ丼 キル演出用スプライト 256px × 3列 × 3行</title>
+  <defs>
+    <linearGradient id="blue" x2=".35" y2="1">
+      <stop stop-color="#49cbff"/><stop offset=".36" stop-color="#006bff"/>
+      <stop offset=".74" stop-color="#1246d8"/><stop offset="1" stop-color="#061d80"/>
+    </linearGradient>
+    <linearGradient id="violet" x2=".2" y2="1">
+      <stop stop-color="#ef63ff"/><stop offset=".4" stop-color="#a818d1"/>
+      <stop offset=".8" stop-color="#521287"/><stop offset="1" stop-color="#2d125d"/>
+    </linearGradient>
+    <radialGradient id="bloom">
+      <stop stop-color="white"/><stop offset=".21" stop-color="white" stop-opacity=".87"/>
+      <stop offset=".51" stop-color="white" stop-opacity=".32"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="beam" x2="0" y2="1">
+      <stop stop-color="white" stop-opacity="0"/><stop offset=".29" stop-color="white" stop-opacity=".37"/>
+      <stop offset=".33" stop-color="white" stop-opacity=".82"/><stop offset=".5" stop-color="white"/>
+      <stop offset=".67" stop-color="white" stop-opacity=".82"/><stop offset=".71" stop-color="white" stop-opacity=".37"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <!-- Three curled knuckles and a thumb. The gold seam follows the thumb. -->
+  <g stroke="#050c29" stroke-width="11" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="url(#blue)" d="M22 132Q20 92 62 66L110 40Q136 26 154 51Q195 44 206 80Q242 88 234 120L210 173Q192 219 121 222Q78 223 46 196Q22 177 22 132Z"/>
+    <path fill="#101b88" stroke="none" d="M41 158Q129 206 214 131Q207 192 146 207Q60 225 41 158Z"/>
+    <path fill="url(#blue)" d="M63 98Q69 57 122 36Q152 28 160 55L137 115Q127 144 95 137Q59 132 63 98Z"/>
+    <path fill="url(#blue)" d="M118 108Q130 50 172 49Q204 51 204 84L179 134Q163 157 136 146Q111 137 118 108Z"/>
+    <path fill="url(#blue)" d="M170 121Q192 70 220 85Q252 99 222 142Q203 171 182 159Q161 148 170 121Z"/>
+    <path fill="url(#blue)" d="M56 186Q12 166 26 121Q39 85 82 94L116 107Q141 120 128 145Q113 170 70 150"/>
+    <path fill="none" stroke="#8eeaff" stroke-width="8" d="M87 79L106 62M146 90L160 74M197 115L205 105M44 126Q52 108 76 115"/>
+    <path fill="#ffcf2f" stroke-width="7" d="M62 188Q104 208 134 187L117 179L147 161L164 182Q118 226 62 188Z"/>
+  </g>
+  <!-- Evil Hero's four fingertips taper toward the strike. -->
+  <g transform="translate(256)" stroke="#100826" stroke-width="11" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="url(#violet)" d="M15 130Q22 76 93 58L160 64L213 122L192 184Q159 225 89 213Q15 205 15 130Z"/>
+    <path fill="#360e64" stroke="none" d="M33 150Q92 182 193 140Q178 211 95 202Q45 200 33 150Z"/>
+    <path fill="url(#violet)" d="M54 104Q59 24 207 42Q169 56 147 94Q129 120 86 121Z"/>
+    <path fill="url(#violet)" d="M95 109Q135 53 239 80Q205 90 183 124Q158 155 111 138Z"/>
+    <path fill="url(#violet)" d="M137 143Q169 103 245 130Q215 141 196 170Q175 197 129 181Z"/>
+    <path fill="url(#violet)" d="M48 178Q-5 131 36 100Q81 68 159 142Q126 134 102 155Q82 170 61 149"/>
+    <path stroke="#ffbaf8" stroke-width="7" fill="none" d="M88 76L136 56M142 99L184 87M175 143L204 134M36 121Q47 103 72 111"/>
+    <path stroke="none" fill="#fc21bd" d="M59 181L96 189L130 174L102 203Z"/>
+  </g>
+  <g fill="white">
+    <path transform="translate(512)" d="M4 113L88 108L43 46L105 89L103 20L131 82L163 4L158 91L224 48L181 111L252 122L176 143L231 191L158 163L172 247L133 176L92 237L104 166L26 203L80 148L12 144L101 129Z"/>
+    <circle cx="128" cy="384" r="126" fill="url(#bloom)"/>
+    <circle cx="384" cy="384" r="116" stroke="white" stroke-width="7" fill="none"/>
+    <path transform="translate(512 256)" d="M2 128L173 15L253 128L173 241Z"/>
+    <path transform="translate(0 512)" d="M128 3L147 106L231 128L147 146L128 253L109 146L25 128L109 106Z"/>
+    <rect x="258" y="514" width="252" height="252" fill="url(#beam)"/>
+  </g>
+  <!-- A close-up of the map weapon and the floating glove around its grip. -->
+  <g transform="translate(512 512)" stroke="#081023" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#404b64" d="M48 115L105 129L88 237H41L33 227Z"/>
+    <path fill="#21324a" d="M11 68Q11 57 26 57H84L187 17H210V169H187L84 133H26Q11 133 11 117Z"/>
+    <path fill="#526586" stroke="none" d="M21 72L85 68L185 30V99L91 105L21 104Z"/>
+    <path fill="#a7c3dc" stroke="none" d="M20 70L86 65L181 29V42L86 75L20 81Z"/>
+    <path fill="#fa9025" d="M163 25L184 17H207V169H184L163 161Z"/>
+    <path fill="none" stroke="#ffec95" stroke-width="6" d="M174 37V63"/>
+    <path fill="#16334a" d="M32 85H125L137 92V108L125 116H32Z"/>
+    <path stroke="#47faff" stroke-width="10" d="M51 99H61M77 99H87M103 99H113"/>
+    <ellipse cx="213" cy="93" rx="33" ry="76" fill="#1e334a"/>
+    <ellipse cx="217" cy="93" rx="21" ry="61" fill="#12dcfa" stroke="#86fbff" stroke-width="5"/>
+    <ellipse cx="223" cy="93" rx="10" ry="43" fill="white" stroke="none"/>
+    <path fill="#92aaca" d="M28 156Q57 134 84 163L97 183L76 221H35Q13 214 13 188Z"/>
+    <path fill="#eef7ff" stroke-width="6" d="M64 156Q86 141 107 153Q118 161 107 174Q119 182 106 193Q110 212 88 214H64Q50 212 57 198Q45 191 54 179Q44 164 64 156Z"/>
+    <path fill="none" stroke-width="5" d="M73 176L106 174M73 195L105 193"/>
+    <path fill="#d4eaff" stroke-width="6" d="M25 186Q6 152 48 139Q76 131 79 151Q82 163 58 168L52 179"/>
+  </g>
+</svg>

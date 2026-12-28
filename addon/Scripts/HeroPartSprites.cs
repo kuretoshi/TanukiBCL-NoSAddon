@@ -174,6 +174,13 @@ internal static class HeroPartSprites
         if (separator <= 0 || !int.TryParse(pose.AsSpan(separator+1),out int index) || index < 0) return null;
         return Load(kind,slot,pose.Substring(0,separator)).TryGetValue(index,out var frame) ? frame : null;
     }
+    internal static Vector2 HeadOffset(HeroKind kind, string pose)
+    {
+        // Cropped helmet centers already include the MoreCosmic pivot and PPU.
+        var idle = Get(kind, HeroCostumeSlot.Hat, "Main:0");
+        var move = Get(kind, HeroCostumeSlot.Hat, pose);
+        return idle == null || move == null ? default : new Vector2(move.X - idle.X, move.Y - idle.Y);
+    }
     internal static Sprite? Thumbnail(HeroCostumeOption option) => Get(option.Kind,option.Slot,"Main:0")?.Sprite;
     internal static Lease Borrow(Frame frame, string color) => color.Length == 0 || frame.Slot == HeroCostumeSlot.Visor
         ? new Lease(frame,frame.Sprite) : Lease.Colored(frame,color);

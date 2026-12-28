@@ -13,7 +13,7 @@ using UnityEngine;
 
 namespace TanukiBCL.Roles;
 
-public sealed class Talkative : DefinedAllocatableModifierTemplate, DefinedAllocatableModifier
+public sealed class Talkative : DefinedAllocatableModifierTemplate, DefinedAllocatableModifier, IAnimatedRoleDocument
 {
     private static readonly FloatConfiguration Duration = NebulaAPI.Configurations.Configuration(
         "options.role.tanukiTalkative.duration", (5f, 120f, 5f), 20f, FloatConfigurationDecorator.Second);
@@ -30,6 +30,7 @@ public sealed class Talkative : DefinedAllocatableModifierTemplate, DefinedAlloc
         ConfigurationHolder.AppendConfiguration(MicrophoneTest.Option(() => Threshold));
     }
     Virial.Media.Image? DefinedAssignable.IconImage => ModifierIcons.Talkative;
+    void IAnimatedRoleDocument.DrawGuide(RoleGuide guide) => guide.Silence();
     RuntimeModifier RuntimeAssignableGenerator<RuntimeModifier>.CreateInstance(Player player, int[] arguments) => new Instance(player);
 
     public sealed class Instance : RuntimeAssignableTemplate, RuntimeModifier

@@ -40,6 +40,9 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
     private readonly HeroTransformState state = new();
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private HeroVisual? visual;
+    // The victim is already marked dead in PlayerMurderedEvent. The costume
+    // stays attached until the subsequent PlayerDieEvent calls Finish().
+    internal bool WearingCostume => visual != null;
     private ModAbilityButton? transformButton, killButton;
     private IVisualTimer? normalCooldown, retryCooldown;
     private int armedSequence;
@@ -162,7 +165,7 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
             MyPlayer.Suicide(PlayerStates.Misfired, null, KillParameter.NormalKill);
         else
             MyPlayer.MurderPlayer(target, kind == HeroKind.Super ? AddonDeathStates.SuperHero : AddonDeathStates.EvilHero,
-                null, KillParameter.NormalKill);
+                null, TanukiKillOverlay.Punch);
         button.StartCoolDown();
     }
     [OnlyMyPlayer]

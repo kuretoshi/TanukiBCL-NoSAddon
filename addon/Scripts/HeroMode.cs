@@ -234,7 +234,7 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
             try
             {
                 attacker.MurderPlayer(target, KindOf(attacker) == HeroKind.Super ?
-                    AddonDeathStates.SuperHero : AddonDeathStates.EvilHero, null, KillParameter.NormalKill);
+                    AddonDeathStates.SuperHero : AddonDeathStates.EvilHero, null, TanukiKillOverlay.Punch);
             }
             finally { resolving = null; }
         }

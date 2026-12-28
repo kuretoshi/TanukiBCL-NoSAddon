@@ -10,7 +10,7 @@ using Virial.Game;
 
 namespace TanukiBCL.Roles;
 
-public sealed class BitCharacter : DefinedAllocatableModifierTemplate, DefinedAllocatableModifier, IAssignableDocument
+public sealed class BitCharacter : DefinedAllocatableModifierTemplate, DefinedAllocatableModifier, IAnimatedRoleDocument
 {
     private static readonly FloatConfiguration Two = Duration("2");
     private static readonly FloatConfiguration Four = Duration("4");
@@ -30,7 +30,7 @@ public sealed class BitCharacter : DefinedAllocatableModifierTemplate, DefinedAl
         ConfigurationHolder.AddTags(AddonRoleTag.Tag);
     }
     Virial.Media.Image? DefinedAssignable.IconImage => ModifierIcons.BitCharacter;
-    bool IAssignableDocument.HasTips => true;
+    void IAnimatedRoleDocument.DrawGuide(RoleGuide guide) => guide.Bits();
     RuntimeModifier RuntimeAssignableGenerator<RuntimeModifier>.CreateInstance(Player player, int[] arguments) => new Instance(player);
 
     public sealed class Instance : RuntimeAssignableTemplate, RuntimeModifier
