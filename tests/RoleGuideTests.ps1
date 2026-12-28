@@ -56,9 +56,9 @@ if (($hero + $visual) -match 'VoiceRoleIcons\.(SuperHero|EvilHero)' -or
     $visual -notmatch 'HeroCostumeWardrobe\.Selected\(kind\)' -or $visual -notmatch 'SameAs\(selection\)') {
     throw 'Hero guides must show equipped costumes, including the opponent, and retain the ability button.'
 }
-if ([regex]::Matches($hero, 'HeroY\)?, HeroSize[,)]').Count -ne 4 -or
+if ([regex]::Matches($hero, 'HeroY\)?, HeroSize[,)]').Count -ne 5 -or
     $hero -notmatch 'ScaleTo\(1, \.25f\)') {
-    throw 'Transform, attack and duel poses must share the same crew-sized height and baseline.'
+    throw 'Transform, attack, guard and duel poses must share the same crew-sized height and baseline.'
 }
 $justice = [regex]::Match($hero, '(?s)if \(!evil\)\s*\{\s*Scene\("hero\.justice".*?\}').Value
 if (!$justice -or $hero.IndexOf($justice) -ge $hero.IndexOf('"hero.misfire"') -or
@@ -66,6 +66,14 @@ if (!$justice -or $hero.IndexOf($justice) -ge $hero.IndexOf('"hero.misfire"') -o
     $justice -notmatch 'Label\("hero\.impostor"' -or
     $justice -notmatch 'Cue\("hero\.killImpostor", .*success: true\)') {
     throw 'Super Hero must demonstrate a successful Impostor kill before the Crewmate misfire.'
+}
+$guard = [regex]::Match($hero, '(?ms)^    private void HeroGuard\(.*?^    \}').Value
+if ($hero -notmatch 'HeroGuard\(evil, costume\);\s*Scene\(evil \? "hero\.superBreak" : "hero\.evilBreak"' -or
+    $guard -notmatch 'Scene\(evil \? "hero\.sheriffGuard" : "hero\.impostorGuard"' -or
+    $guard -notmatch 'Art\(costume\.Idle,' -or $guard -notmatch 'Crew\(evil \? YellowCrew : RedCrew,' -or
+    $guard -notmatch 'Label\(evil \? "hero\.sheriff" : "hero\.impostor"' -or $guard -match '\.Die\(' -or
+    $guard -notmatch 'Cue\("hero\.bothSurvive", .*success: true\)') {
+    throw 'Both heroes must block the appropriate ordinary attack before the opposing hero breaks through.'
 }
 
 foreach ($language in 'Japanese', 'English') {
@@ -87,6 +95,18 @@ foreach ($language in 'Japanese', 'English') {
         }
     foreach ($key in $required) {
         if (!$found.ContainsKey($key)) { throw "Missing $language text $key" }
+    }
+    $sheriff = $found['tanuki.guide.hero.sheriff']
+    $tips = $found['role.tanukiEvilHero.tips']
+    if (!$found['role.tanukiEvilHero.doc'].Contains($sheriff) -or !$tips.Contains($sheriff) -or
+        !$tips.Contains($found['role.tanukiSuperHero.name'])) {
+        throw "The $language Evil Hero entry needs the Sheriff example and the Super Hero exception."
+    }
+    $ordinary = if ($language -eq 'Japanese') { '通常のインポスター' } else { 'regular Impostor' }
+    $tips = $found['role.tanukiSuperHero.tips']
+    if (!$found['role.tanukiSuperHero.doc'].Contains($ordinary) -or !$tips.Contains($ordinary) -or
+        !$tips.Contains($found['role.tanukiEvilHero.name'])) {
+        throw "The $language Super Hero entry needs the regular Impostor example and the Evil Hero exception."
     }
     $stoneWord = [string]$found['tanuki.guide.stone.text']
     if ([Globalization.StringInfo]::new($stoneWord).LengthInTextElements -ne 2 -or

@@ -47,12 +47,31 @@ internal sealed partial class RoleGuide
         Cue("hero.aim", 0, 2.9f);
         Cue(evil ? "hero.kill" : "hero.self", 2.9f, success: evil);
 
+        // Keep the defender in place between the blocked attack and the hero duel.
+        HeroGuard(evil, costume);
         Scene(evil ? "hero.superBreak" : "hero.evilBreak", 6.4f);
         Art(costume.Idle, -.65f, HeroY, HeroSize, 0, 3.3f);
         HeroApproach(opponent, 1.8f, .55f, 1.5f);
         Crew(evil ? RedCrew : BlueCrew, -.65f, at: 3.3f).Die(true);
         Cue("hero.duel", 0, 3.3f);
         Cue("hero.down", 3.3f, success: false);
+    }
+
+    private void HeroGuard(bool evil, HeroGuideVisual costume)
+    {
+        const float approach = .65f, run = 1.4f, attack = 2.55f, hit = 2.9f;
+        Scene(evil ? "hero.sheriffGuard" : "hero.impostorGuard", 6);
+        var kind = evil ? HeroKind.Evil : HeroKind.Super;
+        var aura = new Nebula.Utilities.WrapSpriteLoader(() => HeroVisual.GetSprite(kind, 3));
+        Art(aura, -.65f, HeroY, .85f, hit, hit + 1.1f)
+            .ScaleTo(1.36f, .2f).ScaleTo(1, .55f);
+        Art(costume.Idle, -.65f, HeroY, HeroSize);
+        Crew(evil ? YellowCrew : RedCrew, 1.8f, left: true).Wait(approach).RunTo(new(.82f, 0), run);
+        Label(evil ? "hero.sheriff" : "hero.impostor", 1.8f, .49f, evil ? Gold : Red)
+            .Wait(approach).MoveTo(new(.82f, .49f), run, Easing.Linear);
+        Arrow(.54f, -.26f, .02f, Red, attack, hit + .5f, hit - attack);
+        Cue(evil ? "hero.sheriffAim" : "hero.impostorAttack", 0, hit);
+        Cue("hero.bothSurvive", hit, success: true);
     }
 
     private void HeroApproach(HeroGuideVisual hero, float from, float to, float depart, float? until = null)
