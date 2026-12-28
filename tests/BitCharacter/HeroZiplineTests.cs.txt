@@ -37,6 +37,7 @@ public static class HeroZiplineTests
                     HeroCostume.AfterCosmeticsUpdate(player.cosmetics.GetInstanceID());
                     frames.Add(player.cosmetics.hat.FrontLayer.sprite.GetInstanceID());
                     Check(hero.ZiplineFrame==i,"all hanging layers use the same time step");
+                    Check(!hand.forceRenderingOff && ReferenceEquals(hand.sprite,originalHand),"keep the game's hand visible at its native size");
                     Grip(player,hand);
                     var y=player.cosmetics.hat.transform.position.y;
                     hero.LateUpdate();Grip(player,hand);
@@ -47,7 +48,7 @@ public static class HeroZiplineTests
                 hero.LateUpdate();
                 Check(hero.ZiplineFrame==0,"one second wraps the ride pose without moving the grip");
                 Grip(player,hand);
-                Check(frames.Count==12 && hand.forceRenderingOff && !other.handRenderer.forceRenderingOff,"twelve hanging poses with only the rider's native hand hidden");
+                Check(frames.Count==12 && !hand.forceRenderingOff && !other.handRenderer.forceRenderingOff,"twelve hanging poses leave both riders' native hands intact");
                 player.cosmetics.FlipX=true;hand.transform.position=new(-12,8,.4f);hero.LateUpdate();Grip(player,hand);
                 Check(player.cosmetics.hat.FrontLayer.flipX,"leftward travel mirrors the hanging pose");
                 ship.Zipline.playerIdHands.Remove(7);

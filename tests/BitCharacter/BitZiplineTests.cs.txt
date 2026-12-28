@@ -79,7 +79,7 @@ public static class BitZiplineTests
                 {
                     Check(view.gameObject.destroyed && !hand.forceRenderingOff,"hero takes full-body and glove ownership first");
                     hero.LateUpdate();costume.LateUpdate();
-                    Check(hand.forceRenderingOff,"inactive bit cannot reveal the hero's glove");
+                    Check(!hand.forceRenderingOff,"inactive bit cannot hide the hero's native zipline hand");
                 }
                 costume.LateUpdate();var resumed=View();Grip(resumed,hand);Size(resumed,player.Body);
                 Check(resumed.enabled && !bodyView.enabled,"hero expiry resumes current bit's hanging pose during the ride");

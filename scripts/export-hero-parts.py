@@ -10,8 +10,8 @@ import io
 import json
 import sys
 import numpy as np
-from PIL import Image
-from hero_part_art import CLIMB, PALETTES, RUN, render
+from PIL import Image, ImageFilter
+from hero_part_art import CLIMB, DESCENT_HANDS, HERO_PPU, NATIVE_PPU, PALETTES, RUN, front, render, ride
 from zipline_layout import components
 
 if not hasattr(Image.Image,'get_flattened_data'):
@@ -22,19 +22,35 @@ POSES={'Main':1,'Move':12,'Climb':13,'ClimbDown':6,'EnterVent':1,'Zipline':12}
 FREE_FPS = 12
 
 
+# Measurements of the installed normal body at 100 PPU. Ignore the grey
+# ground shadow. Foot span uses the lowest 30 native pixels of the legs.
+WALK_HEAD = (115,120,114,104,74,74,126,129,123,103,74,74)
+WALK_HEIGHT = (177,177,177,177,163,163,192,191,192,191,170,170)
+WALK_SPAN = (165,166,166,165,96,97,129,130,129,130,61,61)
+
+
+def pixels(native):
+    return round(native*HERO_PPU/NATIVE_PPU)
+
+
+def visible_bounds(tile):
+    return tile.getchannel('A').point(lambda a:255 if a>=128 else 0).getbbox()
+
+
 def check_run(kind, frames, merged):
-    # A twelve-cell strip can still depict a shuffle. Check the actual pixels
-    # at both extensions, both footfalls and the two passes under the belt.
+    # Native idle and the two extreme strides must match after the PPU
+    # conversion, not merely look similar in unscaled source PNGs.
     assert len(RUN) == POSES['Move']
     assert len({hashlib.sha256(f.tobytes()).digest() for f in merged['Move']}) == len(RUN)
-    def boot_x(rgba, key):
-        color = bytes.fromhex(PALETTES[kind][key][1:])
-        # At peak extension the belt is above this row, leaving only boot trim.
-        _, x = np.nonzero((rgba[246:, :, :3] == list(color)).all(axis=2))
-        assert x.size > 0, (kind, 'missing boot', key)
-        return x.mean()
+    _,top,_,bottom = visible_bounds(merged['Main'][0])
+    assert (top,bottom-top) == (118,pixels(191)), (kind, 'idle',top,bottom)
+    body = front(kind,'Skin','Main',0,body_only=True)
+    l,_,r,_ = visible_bounds(body.crop((0,226,300,227)))
+    assert r-l == pixels(113), (kind,'chest width',r-l)
+    l,t,r,b = visible_bounds(frames['Visor']['Main'][0])
+    assert (r-l,b-t) == (pixels(87),pixels(61)), (kind,'glass',r-l,b-t)
 
-    soles = []
+    tops,spans,heights = [],[],[]
     for i, ((dx, dy), _, _) in enumerate(RUN):
         for slot in ('Hat', 'Visor'):
             idle = frames[slot]['Main'][0]
@@ -43,15 +59,29 @@ def check_run(kind, frames, merged):
             assert frames[slot]['Move'][i].tobytes() == expected.tobytes(), (kind, i, slot, 'head alignment')
         frame = merged['Move'][i]
         assert len(components(frame)) == 1, (kind, i, 'detached part')
-        rgba = np.asarray(frame)
-        soles.append(np.nonzero(rgba[:, :, 3] >= 128)[0].max() + 1)
-        if i not in (1, 7):
-            continue
-        spread = boot_x(rgba, 'trim') - boot_x(rgba, 'trimshade')
-        assert (spread < -85 if i == 1 else spread > 85), (kind, i, 'stride', spread)
-    for first in (0, 6):
-        assert soles[first+1] < 290, (kind, 'no flight', soles)
-        assert all(306 <= y <= 310 for y in soles[first+4:first+6]), (kind, 'contact', soles)
+        _,t,_,b = visible_bounds(frame)
+        tops.append(t)
+        heights.append(b-t)
+        # Render the two vector legs alone, so a long cape cannot inflate
+        # the measured stride. The bottom boot must also be visible in-game.
+        legs = front(kind,'Skin','Move',i,legs_only=True)
+        assert visible_bounds(legs)[3] == b, (kind,i,'sole covered')
+        left,_,right,_ = visible_bounds(legs.crop((0,b-pixels(30),300,b)))
+        spans.append(right-left)
+        assert abs(224.278125 - t - WALK_HEAD[i]*HERO_PPU/NATIVE_PPU) <= .51, (kind,i,'head',t)
+        assert b-t == pixels(WALK_HEIGHT[i]), (kind,i,'height',b-t)
+        assert right-left == pixels(WALK_SPAN[i]), (kind,i,'stride',right-left)
+        if i in (1,7):
+            rgba = np.asarray(legs)
+            def boot_x(key):
+                color = list(bytes.fromhex(PALETTES[kind][key][1:]))
+                _,x = np.nonzero((rgba[:,:,:3] == color).all(axis=2))
+                return x.mean()
+            spread = boot_x('trim') - boot_x('trimshade')
+            assert (spread < -85 if i == 1 else spread > 85), (kind, i, 'foot order', spread)
+    assert max(tops)-min(tops) == pixels(55) and max(spans) == pixels(166)
+    return {'idleHeight':bottom-top, 'chestWidth':pixels(113), 'visor':[pixels(87),pixels(61)],
+            'walkHeadY':tops, 'walkSpan':spans, 'walkHeight':heights}
 
 
 def check_travel(kind, merged):
@@ -60,13 +90,23 @@ def check_travel(kind, merged):
         tiles = merged[pose]
         assert len({hashlib.sha256(f.tobytes()).digest() for f in tiles}) == POSES[pose], (kind, pose, 'duplicate frames')
         for i, frame in enumerate(tiles):
-            parts = components(frame)
-            expected = [(220, 55)] if pose == 'Zipline' else (
-                [(97, 101), (233, 101)] if pose == 'ClimbDown' else CLIMB[i][1:3])
+            parts = components(frame, include_pixels=pose != 'Zipline')
+            if pose == 'Zipline':
+                # The game owns the grip. No second hand may be baked in.
+                assert len(parts)==1 and not frame.crop((0,0,300,100)).getbbox(), (kind,i,'duplicate grip')
+                _,t,_,b = parts[0]['bounds']
+                assert b-t==pixels(191), (kind,i,'ride height',b-t)
+                continue
+            expected = DESCENT_HANDS if pose == 'ClimbDown' else CLIMB[i][1:3]
             assert len(parts) == 1 + len(expected), (kind, pose, i, 'hands must be separate')
             hands = sorted(p['bounds'] for p in parts[1:])
             for (x, y), (l, t, r, b) in zip(expected, hands):
                 assert abs((l+r)/2-x) <= 1 and abs((t+b)/2-y) <= 1, (kind, pose, i, 'grip moved')
+                assert (r-l,b-t) == (pixels(84),pixels(92)), (kind, pose, i, 'palm size')
+            body = np.zeros((375,300),dtype=np.uint8)
+            body.flat[parts[0]['pixels']] = 255
+            clearance = np.asarray(Image.fromarray(body).filter(ImageFilter.MaxFilter(9)))
+            assert not any(clearance.flat[p['pixels']].any() for p in parts[1:]), (kind, pose, i, 'palm too close')
             if pose == 'ClimbDown':
                 # Check grips, helmet, pack and boots, excluding the cloth
                 # passing along the left side and just below the pack.
@@ -76,8 +116,6 @@ def check_travel(kind, merged):
                 alpha = np.asarray(frame)[:, :, 3]
                 left, right = [np.nonzero(alpha[:, x:x+22] >= 128)[0].max() for x in (117, 176)]
                 assert (left-right >= 20 if i == 1 else right-left >= 20), (kind, i, 'ladder footfall')
-            elif pose == 'Zipline':
-                assert parts[0]['bounds'][1] - hands[0][3] >= 24, (kind, i, 'palm touches helmet')
 
 
 def main():
@@ -102,7 +140,9 @@ def main():
         data=(ROOT/name).read_bytes()
         if Path(name).suffix in ('.py','.json'):data=data.replace(b'\r\n',b'\n')
         return hashlib.sha256(data).hexdigest()
-    report={'format':'Standard MoreCosmic Hats/Visors','artwork':'Independent complete vector parts; no segmentation of previous full-body artwork','canvas':[300,375],'nativePivot':[.53,.575],'pixelsPerUnit':112.875,'textHashLineEndings':'LF','sources':{name:source_hash(name) for name in source_paths},'heroes':{}}
+    report={'format':'Standard MoreCosmic Hats/Visors','artwork':'Independent complete vector parts; no segmentation of previous full-body artwork','canvas':[300,375],'nativePivot':[.53,.575],'pixelsPerUnit':HERO_PPU,'textHashLineEndings':'LF','sources':{name:source_hash(name) for name in source_paths},'heroes':{}}
+    report['descentHands'] = DESCENT_HANDS
+    report['ride'] = [ride(i) for i in range(POSES['Zipline'])]
     contact=Image.new('RGBA',(1200,750),(56,65,70,255))
     animations={}
     for row,(kind,folder) in enumerate((('Super','HOb85tfub'),('Evil','0Wg0o9Ic'))):
@@ -124,10 +164,8 @@ def main():
             base=ROOT/'addon/MoreCosmic/hats/tWg4uMeMb'/folder
             legacy=ROOT/f'addon/Resources/Heroes/{kind}Zipline.png' if pose=='Zipline' else base/(pose+'.png')
             save(legacy,merged[pose])
-        # Native guide height/feet are held for idle; walking head/visor never stretch.
-        b=merged['Main'][0].getchannel('A').point(lambda a:255 if a>=128 else 0).getbbox()
-        assert abs(b[1]-116)<=2 and abs(b[3]-308)<=2,(kind,'native idle vertical alignment',b)
-        check_run(kind, frames, merged)
+        measurements = check_run(kind, frames, merged)
+        measurements['rideHeight'] = [visible_bounds(f)[3]-visible_bounds(f)[1] for f in merged['Zipline']]
         check_travel(kind, merged)
         for col,frame in enumerate([merged['Main'][0]]+[frames[s]['Main'][0] for s in SLOTS]): contact.alpha_composite(frame,(300*col,375*row))
         animations[kind]=merged
@@ -158,7 +196,7 @@ def main():
                         assert strip.size==(300*count,375)
                         actual.alpha_composite(strip.crop((300*i,0,300*(i+1),375)))
                 assert actual.tobytes()==merged[pose][i].tobytes(),(kind,pose,i,'stored composition')
-        report['heroes'][kind]={'frames':sum(POSES.values()),'pieces':len(SLOTS)*sum(POSES.values()),'poses':POSES,'completeParts':True,'nativeAnchorsVerified':True}
+        report['heroes'][kind]={'frames':sum(POSES.values()),'pieces':len(SLOTS)*sum(POSES.values()),'poses':POSES,'completeParts':True,'nativeAnchorsVerified':True,'measurements':measurements}
     identities=set()
     for category in ('Hats','Visors'):
         for item in definition[category]:
@@ -191,7 +229,7 @@ def main():
         for name in ('Super.png','Super.txt','Evil.png','Evil.txt'):
             old=ROOT/'addon/Resources/Heroes/Parts'/name
             if old.exists():old.unlink()
-    print('PASS both heroes: 14 definitions, 36 part strips, 90 poses, alternating steps and ladder grips, stable slide, fixed zipline palm.')
+    print('PASS both heroes: 14 definitions, 36 part strips, 90 poses, native idle, all 12 strides, ladder grips, ride height and native hand clearance.')
 
 
 if __name__=='__main__':main()

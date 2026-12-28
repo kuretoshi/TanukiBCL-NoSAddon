@@ -1,0 +1,12 @@
+{
+  "name": "tanukibcl-hero-template",
+  "private": true,
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node test.cjs"
+  },
+  "dependencies": {
+    "ag-psd": "34.4.1",
+    "fflate": "0.8.2"
+  }
+}

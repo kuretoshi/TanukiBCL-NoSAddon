@@ -14,7 +14,6 @@ public sealed class HeroZiplineVisual : IDisposable
     private static readonly Sprite[]?[] sprites = new Sprite[2][];
     private readonly HeroKind kind;
     private SpriteRenderer? hand;
-    private bool wasHidden;
     private float started;
     public bool Active => hand != null;
     internal int FrameIndex { get; private set; }
@@ -74,7 +73,7 @@ public sealed class HeroZiplineVisual : IDisposable
         if (hand == null || hand.GetInstanceID() != current.GetInstanceID())
         {
             Dispose();
-            hand = current; wasHidden = current.forceRenderingOff; started = Time.unscaledTime;
+            hand = current; started = Time.unscaledTime;
         }
         var frames = Load(kind);
         var layer = player.cosmetics;
@@ -89,17 +88,14 @@ public sealed class HeroZiplineVisual : IDisposable
         position.z = layer.hat.transform.localPosition.z;
         layer.hat.transform.localPosition = position;
         layer.hat.transform.localRotation = Quaternion.identity;
-        // All seated poses have a separate palm at pixel (220,55).
-        // Bind that point to the game's moving grip, preserving depth. Rebase
-        // first on every update so repeated late callbacks cannot accumulate.
+        // The game draws its own direction-specific palm. Reserve its
+        // anchor at (220,55) and move only the body, never the pooled hand.
         AlignGrip(layer.hat.transform, front, current);
-        current.forceRenderingOff = true;
         return true;
     }
 
     public void Dispose()
     {
-        if (hand != null) hand.forceRenderingOff = wasHidden;
         hand = null;
     }
 }

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>ヒーロー衣装スタジオ · TanukiBCL</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ground:#10151c;--panel:#19212c;--stroke:#354150;--text:#f4f7fb;--muted:#acbbca;--aqua:#77e5cb;--dark:#102822}
+body{margin:0;background:var(--ground);color:var(--text);font:14px/1.6 "Yu Gothic UI","Meiryo",sans-serif}
+button,select,input{font:inherit;color:inherit;accent-color:var(--aqua)}
+button,select{cursor:pointer}button,select,input[type=text]{border:1px solid var(--stroke);background:#243040;border-radius:8px;padding:8px 13px;line-height:1.5}
+button{font-weight:600;transition:background .15s}button:hover,select:hover{border-color:var(--aqua)}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #ffca59;outline-offset:2px}
+button[aria-pressed=true],.primary{color:var(--dark);background:var(--aqua);border-color:transparent;font-weight:700}
+button.primary:hover{background:#a0f6e2}
+header{border-bottom:1px solid var(--stroke);background:#141b24}
+main,header>div{width:min(1160px,95%);margin:auto}header>div,.row,.spread,.tools,.roles,.actions,.title{display:flex;align-items:center;gap:10px}
+header>div,.spread{justify-content:space-between}header>div{min-height:84px;padding:14px 0}h1,h2,p{margin:0}
+h1{font-size:21px;letter-spacing:.04em}h2{font-size:16px;letter-spacing:.03em}
+.logo{width:40px;height:40px}.kicker,.mono,output{font:600 12px/1.5 Consolas,monospace;letter-spacing:.055em}.kicker{color:var(--aqua);font-size:11px;letter-spacing:.14em}
+.roles{gap:4px;background:var(--ground);border-radius:10px;padding:4px}
+.roles button{background:transparent;border-color:transparent;color:var(--muted);font-size:13px}
+.roles button[aria-pressed=true]{background:#344458;color:white}
+.roles button:before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:#579cff;margin-right:7px}
+.roles button:last-child:before{background:#e994ff}
+main{padding:22px 0}.layout{display:grid;grid-template-columns:minmax(0,1.77fr) minmax(342px,1fr);gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid #303b48;border-radius:15px;padding:18px;min-width:0}
+nav{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-bottom:14px}
+nav button{padding:8px 2px;font-size:13px;background:#202c39;white-space:nowrap}
+nav button small{display:block;font-size:11px;font-weight:500;opacity:.8}
+#stage{position:relative;display:grid;place-items:center;background-color:#c0d4df;background-image:linear-gradient(#648aa21c 1px,transparent 1px),linear-gradient(90deg,#648aa21c 1px,transparent 1px);background-size:24px 24px;background-position:center;border-radius:10px;overflow:hidden}
+#stage.dark{background-color:#344454;background-image:none}#stage.light{background-color:#f5f3ee;background-image:none}
+#preview{display:block;height:clamp(305px,43vh,460px);width:auto;max-width:100%;object-fit:contain}
+#status,#size{position:absolute;background:#101f30d9;border-radius:6px;padding:4px 10px;color:#fff;font-size:12px;pointer-events:none;left:12px}
+#status{top:12px}#size{bottom:12px}.backgrounds{position:absolute;bottom:12px;right:12px;display:flex;gap:8px;background:#101f30b8;padding:6px 9px;border-radius:20px}.backgrounds button{padding:0;width:18px;height:18px;border-radius:50%;background:#c0d4df;border:1px solid #e1edf7}
+.backgrounds button:nth-child(2){background:#f5f3ee}.backgrounds button:last-child{background:#344454}
+.backgrounds button[aria-pressed=true]{outline:2px solid var(--aqua);outline-offset:2px}
+#frames{display:flex;gap:4px;margin-top:10px}#frames button{padding:0;min-width:0;width:54px;max-width:100%;overflow:hidden;background:#384c60;border:2px solid transparent;border-radius:6px}
+#frames button[aria-pressed=true]{border-color:var(--aqua);background:#8fadb9}#frames canvas{width:100%;display:block}
+.tools{margin-top:14px;flex-wrap:wrap;gap:7px}.tools button,.tools select{font-size:13px;padding:7px 10px}.tools .primary{min-width:76px}
+.tools output{min-width:55px;text-align:center}#next{margin-right:auto}#seek{width:100%;margin:12px 0 0;cursor:pointer}
+.hint{color:var(--muted);font-size:13px}#hint{margin-top:9px;min-height:2.9em}
+.side{display:grid;gap:14px}#progress{color:var(--aqua)}#drop{width:100%;margin:13px 0;background:#1c3036;border:1px dashed #5aa897;padding:16px 8px;color:var(--aqua);display:grid;gap:3px;place-items:center}
+#drop small{font-weight:400;color:var(--muted)}.drag #drop,#drop:hover{background:#294b50;color:white}
+.layer{display:grid;grid-template-columns:26px minmax(0,1fr) auto auto;align-items:center;gap:7px;padding:10px 0;border-top:1px solid var(--stroke)}
+.layer input{width:17px;height:17px;cursor:pointer;margin:0}.layer strong{font-size:14px}.layer span{display:block;font-size:12px;color:var(--muted);overflow-wrap:anywhere}.layer span.user{color:var(--aqua)}.layer button{font-size:12px;padding:6px 9px}
+.layer button:last-child{padding:5px 7px;background:transparent;color:var(--muted)}
+#report{font-size:12px;white-space:pre-line;margin-top:7px;overflow-wrap:anywhere;color:var(--muted)}#report.warn{color:#ffca82}
+.fields{display:grid;grid-template-columns:1.2fr 1fr;gap:8px;margin-top:8px}.fields label{color:var(--muted);font-size:13px}.fields input{color:var(--text);display:block;width:100%;margin-top:4px;min-width:0;padding:8px}
+.actions{gap:8px;margin-top:12px}.actions button{flex:1;padding:10px 5px;font-size:13px}
+details{margin-top:16px;color:var(--muted);font-size:13px}
+summary{cursor:pointer;color:var(--text);font-weight:600}details p{margin:8px 0}
+footer{margin:15px 0;color:var(--muted);font-size:12px}
+#checklist{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:9px 0;font-size:12px;text-align:center}
+#checklist button{border-radius:5px;padding:5px 0;background:#273342;color:var(--muted);font-size:11px;white-space:pre-line;line-height:1.55}#checklist button.done{color:var(--aqua);background:#1e3c39}#checklist button[aria-current=true]{border-color:var(--aqua)}
+@media(max-width:940px){.layout{grid-template-columns:minmax(0,1.4fr) minmax(308px,1fr);gap:12px}.panel{padding:12px}nav{grid-template-columns:repeat(3,1fr)}nav button small{display:inline;margin-left:5px}.roles button{padding:6px 8px}h1{font-size:18px}.tools{gap:5px}}
+@media(max-width:760px){main,header>div{width:min(96%,620px)}header>div{align-items:stretch;flex-direction:column;gap:8px}.roles button{flex:1}.layout{display:block}.side{margin-top:12px}main{padding-top:12px}.panel{border-radius:12px}#preview{height:min(370px,92vw)}#frames{gap:2px}#frames button{border-width:1px}#size{font-size:10px;left:6px;bottom:6px;padding:3px 6px}.backgrounds{bottom:6px;right:6px}#status{font-size:10px;top:6px;left:6px}.tools button,.tools select{padding:7px}.tools{display:grid;grid-template-columns:repeat(6,1fr)}.tools .primary,.tools output,.tools select,.tools #guides,.tools #flip{grid-column:span 2}#next{margin:0}.tools button,.tools select{width:100%}h1{font-size:18px}nav button,nav button small{font-size:12px}.tools .primary{min-width:67px}#hint{min-height:0}}
+</style>
+</head>
+<body>
+<header><div>
+  <div class="title"><svg class="logo" viewBox="0 0 44 44" fill="none" stroke="#77e5cb" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m4 14 18-10 18 10-18 10Z" fill="#77e5cb"/><path d="m4 22 18 10 18-10M4 30l18 10 18-10"/><path d="m16 14 6-3.5 6 3.5-6 3.5Z" stroke="#102822" fill="#102822"/></svg>
+  <div><div class="kicker">TANUKIBCL &nbsp; / &nbsp; NoS</div><h1>ヒーロー衣装スタジオ</h1></div></div>
+  <div class="roles"><button data-role="Super" aria-pressed="true">スーパーヒーロー</button><button data-role="Evil" aria-pressed="false">イーヴィルヒーロー</button></div>
+</div></header>
+<main><div class="layout">
+<section class="panel">
+  <nav aria-label="動作を選択"></nav>
+  <div id="stage">
+    <canvas id="preview" width="600" height="750" aria-label="衣装プレビュー"></canvas>
+    <span id="status">見本を読み込み中</span><span id="size" class="mono"></span>
+    <div class="backgrounds"><button data-bg="" aria-label="方眼" aria-pressed="true"></button><button data-bg="light" aria-label="白背景"></button><button data-bg="dark" aria-label="暗い背景"></button></div>
+  </div>
+  <div id="frames" aria-label="コマ一覧"></div>
+  <div class="tools"><button class="primary" id="play">再生</button><button id="prev" aria-label="1コマ戻る">◀</button><output>01 / 12</output><button id="next" aria-label="1コマ進む">▶</button>
+  <select id="speed" aria-label="再生速度"><option value=".25">0.25倍</option><option value=".5">0.5倍</option><option value="1" selected>1倍</option></select>
+  <button id="guides" aria-pressed="false">ガイド</button><button id="flip" aria-pressed="false">左右反転</button></div>
+  <input type="range" id="seek" min="0" max="11" value="0" aria-label="コマを選択">
+  <p id="hint" class="hint"></p>
+</section>
+<div class="side">
+<section class="panel">
+  <div class="spread"><h2>作画レイヤー</h2><span id="progress" class="mono"></span></div>
+  <button id="drop"><span>＋　PSD・PNGを読み込む</span><small>クリックまたはドラッグ＆ドロップ</small></button>
+  <input id="upload" type="file" accept=".png,.psd" multiple hidden>
+  <div id="layers"></div>
+  <div class="spread"><label><input id="sample" type="checkbox" checked> 未作成の部位に見本を表示</label></div>
+  <div id="report" role="status" aria-live="polite"></div>
+</section>
+<section class="panel">
+  <h2>制作データ</h2>
+  <div class="fields">
+    <label>衣装名<input id="name" type="text" maxlength="64" placeholder="例　星空のマント"></label>
+    <label>作者名<input id="author" type="text" maxlength="64" placeholder="任意"></label>
+  </div>
+  <div id="checklist"></div>
+  <p class="hint" id="summary"></p>
+  <div class="actions"><button id="template">作画用PSDを保存</button><button id="save" class="primary" disabled>素材ZIPを保存</button></div>
+  <details><summary>使い方と書き出しの注意</summary>
+  <p>作画用PSDの Skin・Hat・Visor に描きます。REF は見本、GUIDE は位置合わせ用です。レイヤー名を維持したまま保存し、この画面にドロップしてください。</p>
+  <p>PNGは Skin_Move.png のように部位と動作で命名します。各部位の「差し替え」からは任意の名前のPNGを読み込めます。背面のバイザーは透明です。</p>
+  <p>ガイドの青緑は基準点、橙は手の中心、青は足元の目安です。左右反転と各部位の表示切り替えは確認用です。ZIPには自分で読み込んだ素材だけを元の向きで保存します。</p>
+  <p>PSDにマスクや効果を使った場合は部位ごとに統合してください。作業はブラウザを閉じると消えます。編集元のPSDも手元に残してください。</p>
+  </details>
+</section>
+</div></div>
+<footer>タヌキ丼 {{VERSION}} 用　·　1コマ 300 × 375 px　·　オフライン動作　·　画像は外部に送信しません</footer>
+</main>
+<!-- APP -->
+</body></html>
