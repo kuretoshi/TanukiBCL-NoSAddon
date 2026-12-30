@@ -51,8 +51,8 @@ internal sealed class HeroPerks
     private bool? enabled;
     private double refreshTarget;
     private bool hasTarget;
-    private static readonly RemoteProcess<(Player owner, byte perk, int token)> GrantRpc =
-        new("TanukiHeroPerkGrantV1", (m, _) => HeroMode.Current?.Perks.Grant(m.owner, (HeroPerk)m.perk, m.token));
+    private static readonly RemoteProcess<(Player owner, byte perk, int token, bool timed)> GrantRpc =
+        new("TanukiHeroPerkGrantV2", (m, _) => HeroMode.Current?.Perks.Grant(m.owner, (HeroPerk)m.perk, m.token, m.timed));
     private static readonly RemoteProcess<(Player owner, byte perk, int token)> RequestRpc =
         new("TanukiHeroPerkRequestV1", (m, _) =>
         {
@@ -72,11 +72,19 @@ internal sealed class HeroPerks
     {
         var state = For(player.PlayerId);
         int done = player.Tasks.TotalCompleted;
-        if (!state.Slot.Complete(done, HeroMode.TaskInterval, HeroMode.Overwrite) || !AmongUsClient.Instance.AmHost) return;
+        if (state.Slot.Complete(done, HeroMode.TaskInterval, HeroMode.Overwrite)) GrantRandom(player);
+    }
+
+    internal void GrantRandom(Player player, bool timed = false)
+    {
+        if (!AmongUsClient.Instance.AmHost || player.IsDead || player.IsDisconnected || !HeroMode.KindOf(player).HasValue) return;
+        var state = For(player.PlayerId);
+        if (state.Slot.Held.HasValue && !HeroMode.Overwrite) return;
         var hero = player.Role.GetAbility<HeroAbility>();
         var perk = state.Slot.Draw(Random.Shared, hero?.PerkSonar?.Scanning == true, hero?.PerkLaser?.Busy == true,
             state.Boost > Now, HeroMode.Current!.Spawn.CanWarp, state.Mapping > Now);
-        GrantRpc.Invoke((player, (byte)perk, done));
+        // Task and timed rewards share one sequence, independent of task count.
+        GrantRpc.Invoke((player, (byte)perk, state.Slot.Token + 1, timed));
     }
 
     internal string Status(byte id)
@@ -86,9 +94,9 @@ internal sealed class HeroPerks
         return string.Format(Text("progress"), slot.Progress, (int)HeroMode.TaskInterval);
     }
 
-    private void Grant(Player owner, HeroPerk perk, int token)
+    private void Grant(Player owner, HeroPerk perk, int token, bool timed)
     {
-        if (owner.IsDead || owner.IsDisconnected || !For(owner.PlayerId).Slot.Grant(perk, token, HeroMode.Overwrite) || !owner.AmOwner) return;
+        if (owner.IsDead || owner.IsDisconnected || !For(owner.PlayerId).Slot.Grant(perk, token, HeroMode.Overwrite, timed) || !owner.AmOwner) return;
         ReleaseButton();
         var life = lease = new SimpleLifespan();
         button = Definitions[(int)perk].Instantiate(life);

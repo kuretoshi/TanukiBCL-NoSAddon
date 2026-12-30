@@ -1,0 +1,64 @@
+<Project>
+  <!-- Keep restore and incremental compilation separate from the test plugin. -->
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>obj/WardAddon/</BaseIntermediateOutputPath>
+  </PropertyGroup>
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <Nullable>annotations</Nullable>
+    <LangVersion>latest</LangVersion>
+    <DefineConstants>$(DefineConstants);WARD_ADDON</DefineConstants>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <Version>0.3.2</Version>
+    <AUDir Condition="'$(AUDir)' == ''">$(AUMAP_GAME_DIR)</AUDir>
+    <RuntimeRoot Condition="'$(RuntimeRoot)' == ''">$(LOCALAPPDATA)/AUMapSystem/src</RuntimeRoot>
+    <RuntimeSource>$(RuntimeRoot)/runtime/AUMapRuntime</RuntimeSource>
+    <MapZip Condition="'$(MapZip)' == ''">$(MSBuildProjectDirectory)/../../../dist/ZeroWard.zip</MapZip>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <Reference><Private>false</Private></Reference>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <Compile Include="*.cs;Addon/*.cs" />
+    <!-- AUMapSystem (MIT, Dolly), revision 65a98ad. Only compile the runtime
+         needed for a fixed map. No plugin loader, disk discovery or test keys. -->
+    <Compile Include="$(RuntimeSource)/Building/*.cs" Exclude="$(RuntimeSource)/Building/MapPackage.cs" Link="Building/%(Filename).cs" />
+    <Compile Include="$(RuntimeSource)/Game/MapPicker.cs;$(RuntimeSource)/Game/MapRegistry.cs;$(RuntimeSource)/Game/MapSelection.cs;$(RuntimeSource)/Game/Patches.cs;$(RuntimeSource)/Game/Texts.cs;$(RuntimeSource)/Game/Transports.cs" Link="Game/%(Filename).cs" />
+    <Compile Include="$(RuntimeRoot)/src/AUMapSystem.Core/Assets/MotionClock.cs;$(RuntimeRoot)/src/AUMapSystem.Core/Assets/ShipDoors.cs;$(RuntimeRoot)/src/AUMapSystem.Core/Assets/FrontSplit.cs;$(RuntimeRoot)/src/AUMapSystem.Core/Scenery/SceneryField.cs" Link="Building/%(Filename).cs" />
+    <EmbeddedResource Include="Art/Icon.png;Art/Banner.png;Art/Name.png" LogicalName="Ward.%(Filename).png" />
+    <EmbeddedResource Include="$(MapZip)" LogicalName="Ward.ZeroWard.zip" />
+    <EmbeddedResource Include="$(RuntimeRoot)/LICENSE" LogicalName="Ward.LICENSE-AUMapSystem.txt" />
+    <Reference Include="$(AUDir)/BepInEx/core/BepInEx.Core.dll" />
+    <Reference Include="$(AUDir)/BepInEx/core/0Harmony.dll" />
+    <Reference Include="$(AUDir)/BepInEx/core/Il2CppInterop.Runtime.dll" />
+    <Reference Include="$(AUDir)/BepInEx/core/Il2CppInterop.Common.dll" />
+    <Reference Include="$(AUDir)/BepInEx/interop/Il2Cppmscorlib.dll" />
+    <Reference Include="$(AUDir)/BepInEx/interop/Il2CppSystem.dll" />
+    <Reference Include="$(AUDir)/BepInEx/interop/Assembly-CSharp.dll" />
+    <Reference Include="$(AUDir)/BepInEx/interop/Assembly-CSharp-firstpass.dll" />
+    <Reference Include="$(AUDir)/BepInEx/interop/Hazel.dll" />
+    <Reference Include="$(AUDir)/BepInEx/interop/UnityEngine.dll" />
+    <Reference Include="$(AUDir)/BepInEx/interop/UnityEngine.CoreModule.dll" />
+    <Reference Include="$(AUDir)/BepInEx/interop/UnityEngine.Physics2DModule.dll" />
+    <Reference Include="$(AUDir)/BepInEx/interop/UnityEngine.ParticleSystemModule.dll" />
+    <Reference Include="$(AUDir)/BepInEx/interop/UnityEngine.InputLegacyModule.dll" />
+    <Reference Include="$(AUDir)/BepInEx/interop/UnityEngine.ImageConversionModule.dll" />
+    <Reference Include="$(AUDir)/BepInEx/interop/UnityEngine.AnimationModule.dll" />
+    <Reference Include="$(AUDir)/BepInEx/interop/UnityEngine.AudioModule.dll" />
+    <Reference Include="$(AUDir)/BepInEx/interop/Unity.TextMeshPro.dll" />
+    <Reference Include="$(AUDir)/BepInEx/interop/UnityEngine.UI.dll" />
+    <Reference Include="$(AUDir)/BepInEx/interop/UnityEngine.UIModule.dll" />
+    <Reference Include="$(AUDir)/BepInEx/interop/Unity.Addressables.dll" />
+    <Reference Include="$(AUDir)/BepInEx/interop/Unity.ResourceManager.dll" />
+  </ItemGroup>
+  <Target Name="CheckWardInputs" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(AUDir)/BepInEx/interop/Assembly-CSharp.dll')" Text="Pass -p:AUDir pointing to the initialized NoS game." />
+    <Error Condition="!Exists('$(RuntimeSource)/Building/ShipBuilder.cs')" Text="Pass -p:RuntimeRoot pointing to AUMapSystem revision 65a98ad." />
+    <Error Condition="!Exists('$(MapZip)')" Text="Build ZeroWard.zip before building this library." />
+  </Target>
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+</Project>

@@ -30,6 +30,14 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
             var ability = message.player.Role.GetAbility<HeroAbility>();
             if (ability != null) ability.BeginWait(message.sequence, message.word, message.reading, HeroCostumeSelection.Decode(ability.kind, message.appearance));
         });
+    // A player may reach sudden death without ever having armed the voice button.
+    private static readonly RemoteProcess<(Player player, string appearance)> MatchCostumeRpc =
+        new("TanukiHeroMatchCostumeV1", (m, _) =>
+        {
+            var ability = m.player.Role.GetAbility<HeroAbility>();
+            if (ability != null && ability.heroMode && ability.armedSequence == 0 && !ability.state.Active)
+                ability.armedCostume = HeroCostumeSelection.Decode(ability.kind, m.appearance);
+        });
     private static int nextSequence;
     public static void EnsureRpcRegistered() { }
     private readonly HeroKind kind;
@@ -53,7 +61,7 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
     private bool Alive => !MyPlayer.IsDead && !MyPlayer.IsDisconnected;
     private bool Eligible => Alive && !HeroSpeechHost.IsPresent(MeetingHud.Instance) && !HeroSpeechHost.IsPresent(ExileController.Instance) &&
         AmongUsClient.Instance != null && AmongUsClient.Instance.GameState == InnerNet.InnerNetClient.GameStates.Started;
-    internal bool Transformed => state.Active && Eligible && state.Remaining(Now) > 0;
+    internal bool Transformed => state.Active && Eligible && (state.Forced || state.Remaining(Now) > 0);
     private int attackSequence;
     internal Sonarman.Ability? PerkSonar { get; }
     internal MegaphoneBazooka.Ability? PerkLaser { get; }
@@ -85,7 +93,7 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
         transformButton = NebulaAPI.Modules.AbilityButton(this, player, VirtualKeyInput.FixedAbility, cooldown,
             "tanukiHero.transform", icon,
             _ => Eligible && player.CanMove && !state.Waiting && !state.Active && HeroSpeechHost.ReadyFor(player.PlayerId),
-            _ => Alive);
+            _ => Alive && !state.Forced);
         transformButton.OnClick = _ => Arm();
         normalCooldown = transformButton.CoolDownTimer;
         // A separate timer keeps failure at one second even when the normal cooldown is zero.
@@ -142,15 +150,29 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
             nameHidden = true;
             MyPlayer.GainAttribute(PlayerAttributes.HiddenName, (float)state.Duration, false, 0, HiddenNameTag);
         }
+        ShowTransformation();
+    }
+    internal void ForceTransformation()
+    {
+        if (!heroMode || !Alive || state.Forced) return;
+        state.Force();
+        PublishTransformation();
+        if (AmOwner) transformButton?.InterruptEffect();
+        // Extend an existing transformation without replaying its sound or flash.
+        if (visual == null) ShowTransformation();
+    }
+    private void ShowTransformation()
+    {
         visual?.Dispose();
         try { visual = HeroVisual.WithParts(MyPlayer, kind, armedCostume); }
         catch (Exception ex)
         {
             NebulaAPI.Logging.NebulaLogger("TanukiHero").Error(ex.ToString());
-            Finish(true);
+            // Missing artwork must not prevent fighting in sudden death.
+            if (!state.Forced) Finish(true);
             return;
         }
-        if (AmOwner) transformButton?.StartEffect();
+        if (AmOwner && !state.Forced) transformButton?.StartEffect();
     }
     private bool CanTarget(Player target) => heroMode
         ? HeroModeRules.Opponents(kind, HeroMode.KindOf(target))
@@ -174,6 +196,13 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
         HeroKind? killer = HeroMode.KindOf(ev.Killer);
         if (heroMode)
         {
+            // The native meteor checks the victim's own position. Its hit is
+            // environmental damage, independent of team, kill stop and shield.
+            if (ev.PlayerState == PlayerStates.Meteor && HeroMode.Current?.StormActive == true)
+            {
+                ev.Result = KillResult.Kill;
+                return;
+            }
             var attacker = ev.Killer.Role.GetAbility<HeroAbility>();
             bool valid = ev.PlayerState == AddonDeathStates.MegaphoneLaser
                 ? attacker?.PerkLaser?.Firing == true
@@ -206,7 +235,9 @@ public sealed class HeroAbility : AbstractPlayerAbility, IPlayerAbility
     [Local, EventPriority(EventPriority.Low)]
     private void OnStart(GameStartEvent ev)
     {
-        if (heroMode) transformButton?.StartCoolDown();
+        if (!heroMode) return;
+        transformButton?.StartCoolDown();
+        MatchCostumeRpc.Invoke((MyPlayer, HeroCostumeWardrobe.Selected(kind).Encode()));
     }
     private void Finish(bool failed = false)
     {

@@ -15,6 +15,7 @@ internal sealed class HeroSpawn
 {
     private Vector2[] positions = Array.Empty<Vector2>();
     public bool CanWarp => positions.Length > 1;
+    public Vector2 StormCenter() => positions[Random.Shared.Next(positions.Length)];
 
     internal static void Initialize()
     {

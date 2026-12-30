@@ -12,10 +12,13 @@ internal sealed class HeroScore
     private static readonly WrapSpriteLoader Blue = VoiceRoleIcons.Cached("HeroHud/Blue.png", 2f);
     private static readonly WrapSpriteLoader Red = VoiceRoleIcons.Cached("HeroHud/Red.png", 2f);
     private static readonly WrapSpriteLoader Bolt = VoiceRoleIcons.Cached("HeroHud/Bolt.png", .56f);
-    private readonly List<SpriteRenderer> images = new(5);
+    private const float TimerWidth = 3.125f;
+    private static readonly WrapSpriteLoader TimerPlate = VoiceRoleIcons.Cached("HeroHud/Timer.png", TimerWidth);
+    private readonly List<SpriteRenderer> images = new(6);
     private readonly GameObject root;
-    private readonly TextMeshPro allies, enemies;
-    internal bool IsIntact => root != null && images.TrueForAll(image => image != null && VoiceRoleIcons.IsAlive(image.sprite));
+    private readonly TextMeshPro allies, enemies, time;
+    internal bool IsIntact => root != null && time != null &&
+        images.TrueForAll(image => image != null && VoiceRoleIcons.IsAlive(image.sprite));
 
     internal HeroScore(Transform parent, HeroKind team)
     {
@@ -27,12 +30,25 @@ internal sealed class HeroScore
         allies = Side(-1, super);
         enemies = Side(1, !super);
         Art("Clash", Bolt.GetSprite(), 0f, -2f, false);
+        // Anchor to the HUD rather than the left plate. Leave the top row
+        // clear for the team counts even on narrower screens.
+        time = Object.Instantiate(allies, parent);
+        time.name = "HeroMatchTime";
+        time.gameObject.SetAsUIAspectContent(AspectPosition.EdgeAlignments.Top, new Vector3(0f, .98f, -30f));
+        time.GetComponent<AspectPosition>().updateAlways = true;
+        time.rectTransform.sizeDelta = new Vector2(2.11f, .42f);
+        time.alignment = TextAlignmentOptions.Center;
+        time.fontSizeMin = 1.45f;
+        time.fontSizeMax = 2.15f;
+        time.overrideColorTags = false;
+        // Keep the fixed blue/red trim behind the clock, independent of the viewer's team.
+        Art("TimerPlate", TimerPlate.GetSprite(), 0f, 1f, false, time.transform);
     }
 
-    private SpriteRenderer Art(string name, Sprite sprite, float x, float z, bool flip)
+    private SpriteRenderer Art(string name, Sprite sprite, float x, float z, bool flip, Transform? parent = null)
     {
         var obj = new GameObject(name) { layer = root.layer };
-        obj.transform.SetParent(root.transform, false);
+        obj.transform.SetParent(parent ?? root.transform, false);
         obj.transform.localPosition = new Vector3(x, 0, z);
         var image = obj.AddComponent<SpriteRenderer>();
         image.sprite = sprite;
@@ -68,11 +84,30 @@ internal sealed class HeroScore
         return label;
     }
 
-    internal void Set(int friendly, int hostile)
+    internal void Set(int friendly, int hostile, bool timed, bool sudden, int seconds)
     {
         allies.text = string.Format(Virial.NebulaAPI.Language.Translate("tanuki.heroMode.allies"), $"<size=138%>{friendly}</size>");
         enemies.text = string.Format(Virial.NebulaAPI.Language.Translate("tanuki.heroMode.enemies"), $"<size=138%>{hostile}</size>");
+        time.gameObject.SetActive(timed);
+        if (!timed) return;
+        // Reserve the expanded task list's width on narrow screens.
+        var camera = HudManager.Instance.UICamera;
+        if (camera != null)
+        {
+            float available = 2f * (camera.orthographicSize * camera.aspect - 3.25f);
+            time.transform.localScale = Vector3.one * Mathf.Clamp(available / TimerWidth, .48f, 1f);
+        }
+        string value = $"<size=125%>{seconds / 60:00}:{seconds % 60:00}</size>";
+        time.color = sudden ? new Color32(255, 128, 109, 255) :
+            seconds <= 10 ? new Color32(255, 195, 70, 255) : Color.white;
+        if (sudden) value = $"<color=#FFC346>{value}</color>";
+        string key = sudden ? "tanuki.heroMode.sudden" : "tanuki.heroMode.remaining";
+        time.text = string.Format(Virial.NebulaAPI.Language.Translate(key), value);
     }
 
-    internal void Close() { if (root != null) Object.Destroy(root); }
+    internal void Close()
+    {
+        if (time != null) Object.Destroy(time.gameObject);
+        if (root != null) Object.Destroy(root);
+    }
 }

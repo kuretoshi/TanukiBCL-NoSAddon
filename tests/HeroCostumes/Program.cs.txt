@@ -238,6 +238,7 @@ var icons = new[] { "SpeedUp", "Shield", "Warp", "SpeedDown", "KillStop", "Sonar
     .Concat(new[] {
         VoiceRoleIcons.Cached("HeroHud/Blue.png", 2f), VoiceRoleIcons.Cached("HeroHud/Red.png", 2f),
         VoiceRoleIcons.Cached("HeroHud/Bolt.png", .56f), VoiceRoleIcons.Cached("HeroHud/MappingPin.png", .24f),
+        VoiceRoleIcons.Cached("HeroHud/Timer.png", 3.125f),
         VoiceRoleIcons.NGHint
     }).ToArray();
 var firstOpen = icons.Select(icon => icon.GetSprite()).ToArray();

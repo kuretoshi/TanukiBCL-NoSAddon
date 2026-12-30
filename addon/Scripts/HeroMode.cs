@@ -25,9 +25,26 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
 {
     private static GameModeDefinition definition = null!;
     private static FloatConfiguration superCooldown = null!, evilCooldown = null!;
+    private static FloatConfiguration timeLimit = null!, perkInterval = null!, stormDelay = null!;
     private static GameEnd superWin = null!, evilWin = null!, draw = null!;
-    private static CommunicableTextTag victoryReason = null!;
-    private bool started;
+    private static CommunicableTextTag victoryReason = null!, timeVictoryReason = null!;
+    private bool started, wonOnTime;
+    private readonly HeroMatchClock clock = new();
+    private readonly HeroStorm storm = new();
+    private static double Now => UnityEngine.Time.realtimeSinceStartupAsDouble;
+    private double nextSync;
+    internal bool StormActive => started && clock.SuddenDeath && storm.Active;
+    private static readonly RemoteProcess<(bool sudden, float elapsed)> ClockRpc =
+        new("TanukiHeroClockV1", (m, local) =>
+        {
+            if (!local && Current is { started: true } mode) mode.SyncClock(Now, m.sudden, m.elapsed);
+        });
+    private static readonly RemoteProcess<(int wave, float x, float y, float angle)> StormRpc =
+        new("TanukiHeroStormV1", (m, _) =>
+        {
+            if (Current is { started: true } mode && mode.clock.SuddenDeath && NebulaAPI.CurrentGame is { } game)
+                mode.storm.Launch(game, m.wave, new UnityEngine.Vector2(m.x, m.y), m.angle);
+        });
     internal static HeroMode? Current => NebulaAPI.CurrentGame?.GameMode as HeroMode;
     internal static IntegerConfiguration TaskInterval = null!;
     internal static BoolConfiguration Overwrite = null!;
@@ -56,7 +73,7 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
 
     static HeroMode() { }
     private HeroScore? counter;
-    private (HeroKind team, int allies, int enemies)? displayed;
+    private (HeroKind team, int allies, int enemies, bool sudden, int seconds)? displayed;
 
     // Abilities and the assignment table can be created before the intro
     // installs Game.GameMode. Use the synchronized lobby selection there.
@@ -97,6 +114,9 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
         preprocessor.SchedulePreprocess(PreprocessPhase.PostRoles, () =>
         {
             var config = NebulaAPI.Configurations;
+            timeLimit = config.Configuration("options.tanukiHeroMode.timeLimit", (0f, 30f, .5f), 5f);
+            perkInterval = config.Configuration("options.tanukiHeroMode.perkInterval", (1f, 60f, 1f), 10f, FloatConfigurationDecorator.Second);
+            stormDelay = config.Configuration("options.tanukiHeroMode.stormDelay", (0f, 300f, 5f), 60f, FloatConfigurationDecorator.Second);
             superCooldown = config.Configuration("options.tanukiHeroMode.superCooldown", (0f, 120f, 5f), 10f, FloatConfigurationDecorator.Second);
             evilCooldown = config.Configuration("options.tanukiHeroMode.evilCooldown", (0f, 120f, 5f), 10f, FloatConfigurationDecorator.Second);
             TaskInterval = config.Configuration("options.tanukiHeroMode.tasksPerPerk", (1, 10), 3);
@@ -108,6 +128,7 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
             PerkRange = config.Configuration("options.tanukiHeroMode.range", (1f, 10f, .5f), 3f);
             config.Holder("options.tanukiHeroMode", new[] { ConfigurationTab.Settings }, new[] { definition })
                 .AppendConfiguration(SoloTestLobby.Option(definition, "options.tanukiHeroMode.dummies"))
+                .AppendConfiguration(timeLimit).AppendConfiguration(perkInterval).AppendConfiguration(stormDelay)
                 .AppendConfiguration(superCooldown).AppendConfiguration(evilCooldown)
                 .AppendConfiguration(TaskInterval).AppendConfiguration(Overwrite)
                 .AppendConfiguration(BoostSeconds).AppendConfiguration(SlowSeconds)
@@ -117,6 +138,7 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
             evilWin = preprocessor.CreateEnd("tanukiEvilHero", ((DefinedRole)EvilHero.MyRole).Color);
             draw = preprocessor.CreateEnd("tanukiHeroDraw", Virial.Color.White);
             victoryReason = preprocessor.RegisterCommunicableText("end.detail.tanukiHeroMode.win");
+            timeVictoryReason = preprocessor.RegisterCommunicableText("end.detail.tanukiHeroMode.time");
         });
     }
 
@@ -124,6 +146,10 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
     {
         if (started) return;
         started = true;
+        wonOnTime = false;
+        double now = Now;
+        clock.Start(now, (int)((float)timeLimit * 60), (int)(float)perkInterval, (int)(float)stormDelay);
+        nextSync = now + 5;
         Spawn.Start(ev.Game);
         tasks.Start(ev.Game.LocalPlayer);
         UpdateCounter(ev.Game);
@@ -168,6 +194,7 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
     {
         started = false;
         attacks.Clear();
+        storm.Close();
         Perks.Close();
         tracker = null;
         counter?.Close();
@@ -191,6 +218,8 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
         foreach (var player in game.GetAllPlayers())
             alive.Count(KindOf(player), player.IsDead, player.IsDisconnected);
         var (allies, enemies) = alive.RemainingFor(team);
+        int seconds = clock.DisplaySeconds(Now);
+        var snapshot = (team, allies, enemies, clock.SuddenDeath, seconds);
         if (counter?.IsIntact != true || displayed?.team != team)
         {
             counter?.Close();
@@ -198,9 +227,9 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
             if (hud == null) return;
             counter = new HeroScore(hud.transform, team);
         }
-        else if (displayed == (team, allies, enemies)) return;
-        counter.Set(allies, enemies);
-        displayed = (team, allies, enemies);
+        else if (displayed == snapshot) return;
+        counter.Set(allies, enemies, clock.Enabled, clock.SuddenDeath, seconds);
+        displayed = snapshot;
     }
 
     internal static void RequestAttack(Player attacker, Player target, int sequence) =>
@@ -215,7 +244,8 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
     private void ReceiveAttack(Game game, Player attacker, Player target, int sequence)
     {
         if (!started) return;
-        double now = UnityEngine.Time.realtimeSinceStartupAsDouble;
+        double now = Now;
+        if (clock.Expired(now)) return;
         ResolveAttacks(game, now);
         if (!CanFight(attacker, target) || attacker.Role.GetAbility<HeroAbility>()?.CanUseKill != true) return;
         if (attacks.TryClash(attacker.PlayerId, target.PlayerId, sequence, now))
@@ -240,18 +270,57 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
         }
     }
 
+    private void SyncClock(double now, bool sudden, float elapsed)
+    {
+        if (!clock.Sync(now, sudden, elapsed) || NebulaAPI.CurrentGame is not { } game) return;
+        foreach (var player in game.GetAllPlayers())
+            if (!player.IsDead && !player.IsDisconnected)
+                player.Role.GetAbility<HeroAbility>()?.ForceTransformation();
+        UpdateCounter(game);
+    }
+
     [OnlyHost]
     private void CheckEnd(GameUpdateEvent ev)
     {
         if (!started) return;
-        ResolveAttacks(ev.Game, UnityEngine.Time.realtimeSinceStartupAsDouble);
+        double now = Now;
+        ResolveAttacks(ev.Game, now);
+        if (StormActive) storm.UpdateDummies(ev.Game);
         var alive = new HeroSurvivors();
         foreach (var player in ev.Game.GetAllPlayers())
-        {
             alive.Count(KindOf(player), player.IsDead, player.IsDisconnected);
-            if (alive.Result == HeroModeResult.Playing) return;
+        var result = alive.Result;
+        if (result == HeroModeResult.Playing && clock.Expired(now))
+        {
+            // Resolve attacks already admitted before the buzzer, including
+            // their 150 ms clash window, before comparing living teams.
+            if (attacks.Pending) return;
+            result = alive.AtTimeLimit;
+            if (result == HeroModeResult.Playing)
+            {
+                SyncClock(now, true, 0);
+                nextSync = now;
+            }
+            else wonOnTime = true;
         }
-        var end = alive.Result switch
+        if (result == HeroModeResult.Playing)
+        {
+            if (clock.Enabled && now >= nextSync)
+            {
+                ClockRpc.Invoke((clock.SuddenDeath, (float)clock.Elapsed(now)));
+                nextSync = now + 5;
+            }
+            if (clock.TakePerk(now))
+                foreach (var player in ev.Game.GetAllPlayers()) Perks.GrantRandom(player, timed: true);
+            int wave = clock.TakeStorm(now);
+            if (wave > 0)
+            {
+                var center = Spawn.StormCenter();
+                StormRpc.Invoke((wave, center.x, center.y, Random.Shared.NextSingle() * 360f));
+            }
+            return;
+        }
+        var end = result switch
         {
             HeroModeResult.SuperWin => superWin,
             HeroModeResult.EvilWin => evilWin,
@@ -266,7 +335,7 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
         var team = KindOf(ev.Player);
         if (ev.SetWinIf((ev.GameEnd == superWin && team == HeroKind.Super) ||
                         (ev.GameEnd == evilWin && team == HeroKind.Evil)))
-            ev.Recorder.AddReason(ev.Player.PlayerId, victoryReason);
+            ev.Recorder.AddReason(ev.Player.PlayerId, wonOnTime ? timeVictoryReason : victoryReason);
     }
 
     private void OnName(PlayerDecorateNameEvent ev)

@@ -57,7 +57,79 @@ public static class HeroModeTests
         check(wiped.Result == HeroModeResult.Draw, "no survivors is a draw");
         CheckAttacks(check);
         CheckPerks(check);
+        CheckSuddenDeath(check);
         Console.WriteLine("PASS Hero Mode allocation, living counts, transformed attacks, reciprocal shields, team filtering, elimination, disconnects and draws");
+    }
+
+    private static void CheckSuddenDeath(Action<bool, string> check)
+    {
+        var alive = new HeroSurvivors();
+        check(alive.AtTimeLimit == HeroModeResult.Draw, "0 vs 0 must never start sudden death");
+        alive.Count(HeroKind.Super, false, false);
+        alive.Count(HeroKind.Evil, false, false);
+        alive.Count(HeroKind.Evil, false, true);
+        alive.Count(HeroKind.Super, true, false);
+        check(alive.AtTimeLimit == HeroModeResult.Playing, "only a live tie triggers overtime");
+        alive.Count(HeroKind.Evil, false, false);
+        check(alive.AtTimeLimit == HeroModeResult.EvilWin && alive.Result == HeroModeResult.Playing,
+            "a lead is decisive only at the regulation deadline");
+        alive.Count(HeroKind.Super, false, false);
+        alive.Count(HeroKind.Super, false, false);
+        check(alive.AtTimeLimit == HeroModeResult.SuperWin, "both sides can win on time");
+
+        var timer = new HeroMatchClock();
+        timer.Start(14, 300, 10, 60);
+        check(timer.DisplaySeconds(14) == 300 && timer.DisplaySeconds(313.99) == 1 && !timer.Expired(313.99),
+            "five minute countdown relative to the start of play");
+        check(timer.Expired(314) && timer.DisplaySeconds(315) == 0 && !timer.TakePerk(315) && timer.TakeStorm(315) == 0,
+            "clients cannot start overtime by themselves");
+        check(timer.Sync(314, true, 0) && !timer.Sync(315, true, 1) && !timer.Sync(315, false, 300) &&
+            timer.SuddenDeath && !timer.Expired(500) && timer.DisplaySeconds(326) == 12,
+            "one forced transformation, no more score comparisons or phase rollback");
+        for (int tick = 0; tick <= 1500; ++tick)
+        {
+            double now = 314 + tick / 10d;
+            bool grant = tick > 0 && tick % 100 == 0;
+            int storm = tick >= 600 && tick % 50 == 0 ? 1 + (tick - 600) / 50 : 0;
+            check(timer.TakePerk(now) == grant && !timer.TakePerk(now), "one perk every ten seconds, including during storms");
+            check(timer.TakeStorm(now) == storm && timer.TakeStorm(now) == 0, "first launch at 60 seconds then every five");
+        }
+        timer.Start(10, 30, 7, 15);
+        check(!timer.SuddenDeath && timer.Sync(40, true, 0) && !timer.TakePerk(46.99) && timer.TakePerk(47) &&
+            timer.TakeStorm(54.99) == 0 && timer.TakeStorm(55) == 1 && timer.TakeStorm(60) == 2,
+            "independently configurable perk cadence and storm delay");
+        check(timer.TakeStorm(90) == 8 && timer.TakeStorm(90) == 0 && timer.TakePerk(90) && !timer.TakePerk(90),
+            "lag skips missed waves instead of firing a backlog");
+        timer.Start(1, 60, 1, 0);
+        check(timer.Sync(61, true, 0) && timer.TakeStorm(61) == 1 && !timer.TakePerk(61), "immediate storm still waits for first perk");
+        timer.Start(1, 0, 10, 60);
+        check(!timer.Enabled && !timer.Expired(99999) && !timer.Sync(10, true, 1) && !timer.TakePerk(99999) &&
+            timer.TakeStorm(99999) == 0, "unlimited rounds and cleanup between matches");
+
+        foreach (int initial in new[] { 0, 1, 2 })
+        {
+            var hero = new HeroTransformState();
+            if (initial > 0) hero.Arm(1, 5);
+            if (initial > 1) hero.Transform(1, 2, 10);
+            hero.Force();
+            check(hero.Active && hero.Forced && !hero.Waiting && !hero.CanHearTrigger(3) && !hero.Transform(2, 3, 10) &&
+                !hero.Arm(4, 5) && !hero.Update(86400, true), "idle, waiting and transformed heroes stay transformed");
+            check(hero.Update(86401, false) && !hero.Forced && !hero.Active && hero.Arm(86402, 5),
+                "forced transformation ends on death or release");
+        }
+        var slot = new HeroPerkSlot();
+        check(!slot.Complete(1, 2, true) && slot.Grant(HeroPerk.Shield, 1, true, timed: true) && slot.Progress == 1,
+            "automatic awards preserve task progress");
+        check(!slot.Grant(HeroPerk.SpeedUp, 2, false, timed: true) && slot.Held == HeroPerk.Shield &&
+            slot.Grant(HeroPerk.Warp, 2, true, timed: true) && !slot.Spend(HeroPerk.Shield, 1) &&
+            slot.Complete(2, 2, true) && slot.Grant(HeroPerk.Mapping, 3, true),
+            "time and task rewards share a slot, obey overwrite and reject stale spends");
+        var pattern = HeroModeRules.DummyImpacts(90f).ToArray();
+        check(pattern.Length == 13 && pattern[0] == (10.1, 0f, 0f) && Math.Abs(pattern[1].y - 4.4f) < .001 &&
+            pattern.Count(p => Math.Abs(p.x * p.x + p.y * p.y - 4.4 * 4.4) < .001) == 6 &&
+            pattern.Count(p => Math.Abs(p.x * p.x + p.y * p.y - 3 * 4.4 * 4.4) < .001) == 6,
+            "solo test uses the native center and two rings of impacts");
+        Console.WriteLine("PASS Hero Mode deadline, forced transformations, perk intervals and replacement, meteor timing and solo impacts");
     }
 
     private static void CheckPerks(Action<bool, string> check)
