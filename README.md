@@ -194,6 +194,8 @@ ZIPは `dist/TanukiBCL-NoSAddon.zip` に生成します。開発版の導入は�
 
 ## 効果音素材
 
+ヒーローモードのサドンデス開始時に、[OtoLogic「警告音 サイレン05-01（速・中）」](https://otologic.jp/free/se/warning01.html)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）を使用しています。前後の無音と音量を調整し、24 kHz・モノラル・16ビットPCMに変換しました。
+
 メガホンレーザーのチャージ音に[効果音ラボ](https://soundeffect-lab.info/)の「ビーム砲チャージ」を使用しています。素材の著作権・利用条件は配布元に帰属し、アドオンのソースコードのライセンスとは別扱いです。[利用規約](https://soundeffect-lab.info/agreement/)と同梱の `Resources/SoundCredits.txt` をご確認ください。
 
 
