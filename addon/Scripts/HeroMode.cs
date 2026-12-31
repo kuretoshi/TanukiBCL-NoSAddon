@@ -30,6 +30,7 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
     private static CommunicableTextTag victoryReason = null!, timeVictoryReason = null!;
     private bool started, wonOnTime;
     private readonly HeroMatchClock clock = new();
+    private readonly HeroMusic music = new();
     private readonly HeroStorm storm = new();
     private static double Now => UnityEngine.Time.realtimeSinceStartupAsDouble;
     private double nextSync;
@@ -153,6 +154,7 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
         Spawn.Start(ev.Game);
         tasks.Start(ev.Game.LocalPlayer);
         UpdateCounter(ev.Game);
+        music.Start(clock.Enabled);
     }
 
     private void OnTask(PlayerTaskCompleteEvent ev)
@@ -173,6 +175,7 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
     private void UpdatePerks(GameUpdateEvent ev)
     {
         if (!started) return;
+        music.Update();
         tasks.Update(ev.Game.LocalPlayer);
         Perks.Update(ev.Game);
     }
@@ -193,6 +196,7 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
     private void ClearCounter()
     {
         started = false;
+        music.Close();
         attacks.Clear();
         storm.Close();
         Perks.Close();
@@ -273,6 +277,7 @@ public sealed class HeroMode : AbstractModuleContainer, IGameModeModule, IGameOp
     private void SyncClock(double now, bool sudden, float elapsed)
     {
         if (!clock.Sync(now, sudden, elapsed) || NebulaAPI.CurrentGame is not { } game) return;
+        music.EnterSuddenDeath();
         foreach (var player in game.GetAllPlayers())
             if (!player.IsDead && !player.IsDisconnected)
                 player.Role.GetAbility<HeroAbility>()?.ForceTransformation();
