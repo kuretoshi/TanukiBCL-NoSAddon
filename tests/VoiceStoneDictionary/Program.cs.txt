@@ -21,6 +21,13 @@ try {
  var client=AmongUsClient.Instance!;
  File.WriteAllText(file,A);client.AmHost=true;client.GameId=7;client.HostId=1;client.GameState=InnerNet.InnerNetClient.GameStates.Joined;
  Poll();Check(View().GetProperty("entries")[0].GetProperty("word").GetString()=="もちの神","Host loads own registrations");
+ VoiceStoneRoomDictionary.Update();
+ Check(Nebula.Modules.RemoteProcess<(int,int,int,string)>.Sent.Count==0,"Joined host must wait for the local RPC sender");
+ PlayerControl.LocalPlayer=new();
+ VoiceStoneRoomDictionary.Update();
+ Check(Nebula.Modules.RemoteProcess<(int,int,int,string)>.Sent.Count==1,"First eligible frame broadcasts without waiting for the resend timer");
+ VoiceStoneRoomDictionary.Update();
+ Check(Nebula.Modules.RemoteProcess<(int,int,int,string)>.Sent.Count==1,"Following frames respect the resend timer");
  var message=Nebula.Modules.RemoteProcess<(int,int,int,string)>.Sent.Last();
  Check(message.Item1==7 && message.Item2==1 && message.Item3==1,"Snapshot carries room, host and revision");
  int sent=Nebula.Modules.RemoteProcess<(int,int,int,string)>.Sent.Count;
@@ -45,14 +52,14 @@ try {
  foreach(var bad in new[]{"""{"schema":1.5,"entries":[]}""","""{"schema":1,"entries":[{"word":"<猫>"}]}""",new string(' ',8193)}){
   bool rejected=false;try{VoiceStoneDictionaryRules.Parse(bad);}catch(ArgumentException){rejected=true;}Check(rejected,"Invalid bounded input rejected");
  }
- Console.WriteLine("PASS: actual room module host sync, participant isolation, late join, revision order, transfer, edits, invalid file, room reset and bounds.");
+ Console.WriteLine("PASS: local player readiness, first broadcast, resend timer, host sync, participant isolation, late join, revision order, transfer, edits, invalid file, room reset and bounds.");
 } finally {
  Environment.SetEnvironmentVariable("LOCALAPPDATA",old);
  foreach(string path in Directory.GetFiles(Path.Combine(directory,"TanukiBCL")))File.Delete(path);
  Directory.Delete(Path.Combine(directory,"TanukiBCL"));Directory.Delete(directory);
 }
 public sealed class AmongUsClient { public static AmongUsClient? Instance=new();public int GameId,HostId;public bool AmHost;public InnerNet.InnerNetClient.GameStates GameState; }
-public sealed class PlayerControl { public static readonly List<PlayerControl> AllPlayerControls=new(); }
+public sealed class PlayerControl { public static PlayerControl? LocalPlayer; public static readonly List<PlayerControl> AllPlayerControls=new(); }
 namespace InnerNet { public class InnerNetClient { public enum GameStates { NotJoined,Joined,Started } } }
 namespace Nebula.Modules {
  public class RemoteProcess<T> {

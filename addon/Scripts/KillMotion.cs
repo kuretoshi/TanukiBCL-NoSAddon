@@ -6,10 +6,11 @@ namespace TanukiBCL.Roles;
 // Evaluate absolute time so a slow frame cannot accumulate a physics error.
 internal abstract class KillMotion
 {
-    internal enum Attack { Super, Evil, Laser, NGWord }
+    internal enum Attack { Super, Evil, Laser, NGWord, Top }
     // The first nine entries are the cells of KillEffects.png, in reading order.
-    internal enum Part { Fist, Claw, Burst, Glow, Ring, Streak, Star, Beam, Megaphone, Bubble, Glove, Sweat, Puff, Killer, Victim }
+    internal enum Part { Fist, Claw, Burst, Glow, Ring, Streak, Star, Beam, Megaphone, Bubble, Glove, Sweat, Puff, Killer, Victim, Top }
     internal const float Hitch = .27f, Landing = 1.34f;
+    internal const float TopContact = 11f / 24f;
     internal const float Duration = 2f;
     internal const float Contact = 7f / 24f, Launch = 8f / 24f, Recovery = 11f / 24f, Fire = .49f;
     private const int White = 0xffffff, Cyan = 0x48faff, Blue = 0x187bff;
@@ -26,12 +27,66 @@ internal abstract class KillMotion
     internal static float FinishTime(float now, float end) =>
         MathF.Max(.46f, end) + (now - end) * 2.6f;
 
-    internal void Render(Attack attack, float t)
+    internal void Render(Attack attack, float t, bool fromRight = false)
     {
         if (t < 0 || t >= Duration) return;
         if (attack == Attack.NGWord) Stumble(t);
         else if (attack == Attack.Laser) Laser(t);
+        else if (attack == Attack.Top) SpinThrough(t, fromRight ? -1 : 1);
         else Punch(t, attack == Attack.Evil);
+    }
+
+    private void SpinThrough(float t, float side)
+    {
+        const int gold = 0xffc238;
+        const float contactX = .10f, y = -.35f;
+        float hit = t - TopContact;
+        float enter = Ramp(t, .015f, TopContact);
+        float release = Ramp(hit, .0625f, .69f);
+        float squash = hit < 0 ? 0 : 1 - Ramp(hit, .0625f, .14f);
+        float exit = Ramp(t, 1f, 1.68f);
+        // The rim meets the victim at contactX. Hold the two poses together
+        // briefly, then let the victim fly ahead of the spinning top.
+        float x = -.83f - 8.5f * (1 - enter) * (1 - .42f * enter)
+            + 1.35f * Out(Ramp(hit, .0625f, .5f)) + 9f * exit * exit;
+        float size = 1.48f + .18f * enter + .10f * squash;
+        float speed = 1 - Ramp(hit, 0, .18f) + exit;
+        if (speed > 0)
+        {
+            for (int i = -1; i <= 1; i++)
+                Draw(Part.Streak, side * (x - 1.3f), y + .16f * i, (i == 0 ? 2.3f : 1.6f) * speed,
+                    .075f, 0, i == 0 ? White : gold, .88f * speed);
+        }
+        if (release < 1)
+        {
+            float travel = 10.6f * release * (1.23f - .23f * release);
+            float lift = .94f * MathF.Sin(MathF.PI * release) + .9f * release;
+            float scale = 1 - .29f * release;
+            Draw(Part.Victim, side * (.63f + travel), y + lift,
+                scale * (1 - .20f * squash), scale * (1 + .12f * squash), -side * (10 * squash + 560 * release));
+        }
+        Draw(Part.Top, side * x, y + .12f * exit, size, size, side * (-7 + 5 * MathF.Sin(30 * t) - 9 * squash));
+
+        if (hit < 0 || hit >= .53f) return;
+        float flash = 1 - Ramp(hit, .025f, .15f);
+        if (flash > 0)
+        {
+            float radius = 2.15f - .85f * flash;
+            Draw(Part.Burst, side * contactX, y, radius, radius, side * 14, gold, flash);
+            Draw(Part.Burst, side * contactX, y, .68f * radius, .68f * radius, -side * 8, White, flash);
+        }
+        for (int i = 0; i < 14; i++)
+        {
+            float p = Ramp(hit, 0, .29f + .08f * (i % 4));
+            if (p >= 1) continue;
+            float a = (i - 6.5f) * .43f;
+            float d = .16f + Out(p) * (1.1f + .49f * (i % 3));
+            float dx = contactX + d * MathF.Cos(a) + .74f * p;
+            float dy = y + d * MathF.Sin(a) - .35f * p * p;
+            bool star = i % 3 == 0;
+            Draw(star ? Part.Star : Part.Streak, side * dx, dy, (star ? .33f : .62f) * (1 - p),
+                star ? .38f * (1 - p) : .08f, side * a * 57.296f, i % 2 == 0 ? gold : White, 1 - p);
+        }
     }
 
     private void Stumble(float t)

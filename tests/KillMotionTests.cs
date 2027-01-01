@@ -7,10 +7,10 @@ internal sealed class KillMotionTests : KillMotion
     protected override void Draw(Part part, float x, float y, float width, float height, float angle, int rgb, float alpha) =>
         frame.Add(new(part, x, y, width, height, angle, alpha));
 
-    private List<Pose> At(Attack attack, float t)
+    private List<Pose> At(Attack attack, float t, bool fromRight = false)
     {
         frame.Clear();
-        Render(attack, t);
+        Render(attack, t, fromRight);
         return frame;
     }
 
@@ -28,11 +28,47 @@ internal sealed class KillMotionTests : KillMotion
                 var frame = stage.At(attack, i / 120f);
                 check(frame.All(p => float.IsFinite(p.X + p.Y + p.Width + p.Height + p.Angle) &&
                     p.Width >= 0 && p.Height >= 0 && p.Alpha is >= 0 and <= 1), "valid transforms and opacity");
-                check(frame.Count(p => p.Part == Part.Killer) == (attack == Attack.NGWord ? 0 : 1), "no attacker on a word elimination");
+                check(frame.Count(p => p.Part == Part.Killer) == (attack is Attack.NGWord or Attack.Top ? 0 : 1),
+                    "Only the punches and laser draw a humanoid attacker");
+                check(frame.Count(p => p.Part == Part.Top) == (attack == Attack.Top ? 1 : 0),
+                    "Only a spinning top kill draws the top");
                 if (attack == Attack.NGWord)
                     check(frame.Count(p => p.Part == Part.Victim) == 1, "the speaker stays visible");
                 check(frame.Count(p => p.Part == Part.Victim) <= 1, "no duplicate victim");
                 check(frame.Count < 50, "bounded effect count");
+            }
+        }
+        foreach (bool fromRight in new[] { false, true })
+        {
+            int side = fromRight ? -1 : 1;
+            Pose AtTop(float t, Part part) => stage.At(Attack.Top, t, fromRight).Single(p => p.Part == part);
+            check(AtTop(0, Part.Top).X * side < -8 && AtTop(.3f, Part.Top).X * side is > -4 and < -1 &&
+                AtTop(TopContact, Part.Top).X * side < 0, "Approach from outside the frame");
+            var waiting = AtTop(TopContact - .01f, Part.Victim);
+            var impact = AtTop(TopContact, Part.Victim);
+            var held = AtTop(TopContact + .05f, Part.Victim);
+            var airborne = AtTop(TopContact + .26f, Part.Victim);
+            check(impact.X * side > 0 && impact.Width < waiting.Width && held == impact,
+                "Hold the victim against the rim during contact");
+            check((airborne.X - impact.X) * side > 3 && airborne.Y > impact.Y &&
+                airborne.Angle * side < -150, "Throw and roll away from the collision");
+            check(AtTop(TopContact + .62f, Part.Victim).X * side > 9 &&
+                stage.At(Attack.Top, 1.2f, fromRight).All(p => p.Part != Part.Victim) &&
+                AtTop(1.7f, Part.Top).X * side > 9, "Victim clears a wide viewport before the top exits");
+            foreach (int fps in new[] { 12, 30, 60, 90, 144 })
+            {
+                var cue = new TopCues();
+                bool flashed = false;
+                for (int i = 0; i < fps * 2; i++)
+                {
+                    float t = i / (float)fps;
+                    var poses = stage.At(Attack.Top, t, fromRight);
+                    bool flash = poses.Any(p => p.Part == Part.Burst);
+                    check(cue.Strike(t) == (flash && !flashed), "The first impact flash and sound share a frame");
+                    if (flash) check(poses.Any(p => p.Part == Part.Star), "Contact throws sparks");
+                    flashed |= flash;
+                }
+                check(flashed, "A slow viewer still sees the contact");
             }
         }
         foreach (var attack in new[] { Attack.Super, Attack.Evil })
@@ -73,6 +109,6 @@ internal sealed class KillMotionTests : KillMotion
             check(cue[0] == 0 && cue[^1] == 0 && cue.All(s => Math.Abs(s) < .85f) && cue.Any(s => Math.Abs(s) > .20f),
                 "breath and landing have audible peaks, clean edges and headroom");
         }
-        Console.WriteLine("PASS kill overlays: four 240-frame timelines, impact, flight, dissolve, stumble and landing sounds");
+        Console.WriteLine("PASS kill overlays: five 240-frame timelines, punches, beam, stumble, mirrored top flight and synced sparks/audio");
     }
 }

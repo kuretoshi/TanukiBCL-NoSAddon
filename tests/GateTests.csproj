@@ -32,4 +32,10 @@
     <Compile Include="../addon/Scripts/KillMotion.cs" Link="KillMotion.cs" />
     <Compile Include="../addon/Scripts/NGWordFallSound.cs" Link="NGWordFallSound.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../addon/Scripts/KiteMotion.cs" Link="KiteMotion.cs" />
+    <Compile Include="../addon/Scripts/KiteRound.cs" Link="KiteRound.cs" />
+    <Compile Include="../addon/Scripts/TopCues.cs" Link="TopCues.cs" />
+    <Compile Include="../addon/Scripts/TopRound.cs" Link="TopRound.cs" />
+  </ItemGroup>
 </Project>

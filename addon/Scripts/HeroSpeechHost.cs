@@ -77,6 +77,7 @@ public static class HeroSpeechHost
                 ?? VoiceAuthenticationTask.SpeechJob(player.PlayerId);
             if (task != null) jobs.Add(task);
             else if (hero != null && hero.SpeechEligible) jobs.Add(hero.SpeechJob);
+            else if (player.Role.GetAbility<TopMaker.Ability>() is { SpeechEligible: true } maker) jobs.Add(maker.SpeechJob);
             if (player.TryGetModifier<NGWord.Instance>(out var ng) && ng.SpeechEligible) jobs.Add(ng.SpeechJob);
             var stone = player.Role.GetAbility<VoiceStone.Ability>();
             if (stone != null && stone.SpeechEligible) jobs.Add(stone.SpeechJob);
@@ -176,6 +177,10 @@ public static class HeroSpeechHost
     private static void RecogniseHeroOrTask(Virial.Game.Player player, int request)
     {
         if (NGWordMode.Current is { } mode) mode.Tasks.Radio.Recognise(player, request);
-        else if (!VoiceAuthenticationTask.Recognise(player, request)) player.Role.GetAbility<HeroAbility>()?.RecogniseSpeech(request);
+        else if (!VoiceAuthenticationTask.Recognise(player, request))
+        {
+            if (player.Role.GetAbility<TopMaker.Ability>() is { } maker) maker.RecogniseSpeech(request);
+            else player.Role.GetAbility<HeroAbility>()?.RecogniseSpeech(request);
+        }
     }
 }

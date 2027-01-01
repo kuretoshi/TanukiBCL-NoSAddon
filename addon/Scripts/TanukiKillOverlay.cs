@@ -44,6 +44,11 @@ public sealed partial class TanukiKillOverlay : AbstractModule<Game>, IGameOpera
             return;
         }
         if (ev.Murderer.PlayerId == ev.Dead.PlayerId) return;
+        if (TopGame.WasFlung(ev.Dead))
+        {
+            Play(KillMotion.Attack.Top, ev.Murderer, ev.Dead);
+            return;
+        }
         KillMotion.Attack attack;
         if (state == AddonDeathStates.SuperHero) attack = KillMotion.Attack.Super;
         else if (state == AddonDeathStates.EvilHero) attack = KillMotion.Attack.Evil;
@@ -128,6 +133,8 @@ internal sealed class KillStage : KillMotion
     private readonly Attack attack;
     private readonly Actor? killer;
     private readonly Actor? victim;
+    private readonly TopImpact? top;
+    private readonly ScriptBehaviour playback;
     private bool caughtBreath;
     private readonly bool useNativePunch;
     private readonly List<SpriteRenderer> effects = new();
@@ -148,6 +155,7 @@ internal sealed class KillStage : KillMotion
         this.root = root;
         this.overlay = overlay;
         this.attack = attack;
+        playback = root.gameObject.AddComponent<ScriptBehaviour>();
         root.gameObject.AddComponent<SortingGroup>().sortingOrder = 3000;
         for (int i = 0; i < (int)Part.Bubble; i++) EffectSprite((Part)i);
         // A full-body transformation replaces the outfit only on the map.
@@ -156,6 +164,13 @@ internal sealed class KillStage : KillMotion
         {
             LoadSpeechEffects();
             victim = new Actor(root, dead, target, false);
+            return;
+        }
+        if (attack == Attack.Top)
+        {
+            top = new TopImpact(root, attacker!, dead);
+            playback.DestroyHandler += top.Dispose;
+            victim = new Actor(root, dead, target, !top.FromRight);
             return;
         }
         useNativePunch = attack != Attack.Laser && !WearingCostume(attacker);
@@ -195,7 +210,7 @@ internal sealed class KillStage : KillMotion
         // its animation event on this instance only and cue the impact below.
         if (!silent) silent = AudioClip.Create("TanukiKillSilent", 64, 1, 44100, false);
         template.Sfx = silent;
-        if (attack != Attack.Laser && (attack == Attack.NGWord || punch.Sfx))
+        if (attack is not (Attack.Laser or Attack.Top) && (attack == Attack.NGWord || punch.Sfx))
         {
             impact = root.gameObject.AddComponent<AudioSource>();
             impact.playOnAwake = false;
@@ -204,7 +219,7 @@ internal sealed class KillStage : KillMotion
             impact.outputAudioMixerGroup = SoundManager.Instance.SfxChannel;
         }
         queued = Time.time;
-        root.gameObject.AddComponent<ScriptBehaviour>().UpdateHandler += Tick;
+        playback.UpdateHandler += Tick;
         overlay.ShowKillAnimation(template, data);
     }
 
@@ -222,7 +237,7 @@ internal sealed class KillStage : KillMotion
             if (!item || item.Sfx != silent || !item.gameObject.activeInHierarchy) continue;
             current = item;
             Object.Destroy(templateParent);
-            if (attack is Attack.Laser or Attack.NGWord) Hide(item.transform);
+            if (attack is Attack.Laser or Attack.NGWord or Attack.Top) Hide(item.transform);
             else
             {
                 if (!useNativePunch) Hide(item.killerParts.transform);
@@ -274,11 +289,12 @@ internal sealed class KillStage : KillMotion
                     if (impact && Constants.ShouldPlaySfx()) impact!.PlayOneShot(landingSound);
                 }
             }
+            else if (top != null) top.Animate(t);
             else if (attack != Attack.Laser) UpdatePunch(t);
             order = used = 0;
             if (killer != null) killer.Visible = false;
             if (victim != null) victim.Visible = false;
-            Render(attack, t);
+            Render(attack, t, top?.FromRight ?? false);
             killer?.ApplyVisibility();
             victim?.ApplyVisibility();
             for (int i = used; i < effects.Count; i++) effects[i].enabled = false;
@@ -327,7 +343,8 @@ internal sealed class KillStage : KillMotion
         if (alpha <= 0 || width <= 0 || height <= 0) return;
         order++;
         Transform transform;
-        if (part == Part.Killer || part == Part.Victim)
+        if (part == Part.Top) transform = top!.Pose(order);
+        else if (part == Part.Killer || part == Part.Victim)
         {
             var actor = part == Part.Killer ? killer : victim;
             if (actor == null) return;

@@ -88,6 +88,9 @@ public static class VoiceStoneRoomDictionary
                 { ready = true; if (revision == 0) revision = 1; error = "登録辞書を読み込めません。ホストが登録内容を確認してください。"; }
             }
         }
+        // Joined can precede the local player used by NoS for the RPC sender's NetId.
+        // Keep the first broadcast pending until the sender exists.
+        if (PlayerControl.LocalPlayer == null) return;
         int count = PlayerControl.AllPlayerControls.Count;
         if (count != playerCount) { playerCount = count; nextBroadcast = 0; }
         if (ready && now >= nextBroadcast)

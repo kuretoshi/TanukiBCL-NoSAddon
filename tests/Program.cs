@@ -15,6 +15,8 @@ if (args.Length == 1 && args[0] == "--hero-phrase-test") { HeroPhraseTests.Run(C
 if (args.Length == 1 && args[0] == "--kill-motion-test") { KillMotionTests.Run(Check); return; }
 
 static void Check(bool ok, string name) { if (!ok) throw new Exception(name); }
+TopTests.Run(Check);
+KiteTests.Run(Check);
 KillMotionTests.Run(Check);
 VoiceCamouflageTests.Run(Check);
 VoiceJammingTests.Run(Check);
