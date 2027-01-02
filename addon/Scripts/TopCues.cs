@@ -32,6 +32,28 @@ internal sealed class TopCues
     internal static float SpinGain(TopRound round, double now, float distance) =>
         Gain(round, now, distance) * RotorLevel(now - round.Started);
 
+    internal static float WallGain(float distance) => .55f * Math.Clamp((7f - distance) / 5f, 0, 1);
+
+    // A brief metal rim click with a light, inharmonic ring. No low thump like the kill cue.
+    internal static float[] WallSound()
+    {
+        var samples = new float[Rate * 24 / 100];
+        uint seed = 391;
+        for (int i = 0; i < samples.Length; i++)
+        {
+            double t = (double)i / Rate;
+            double phase = 2 * Math.PI * t;
+            seed = unchecked(seed * 1664525 + 1013904223);
+            double tap = (2.0 * seed / uint.MaxValue - 1) * Math.Exp(-370 * t);
+            double ring = .48 * Math.Sin(phase * 1184) * Math.Exp(-24 * t)
+                        + .32 * Math.Sin(phase * 2071) * Math.Exp(-36 * t)
+                        + .19 * Math.Sin(phase * 3459) * Math.Exp(-61 * t);
+            double envelope = Math.Min(1, t * 1700) * Math.Min(1, (samples.Length - 1 - i) / 200.0);
+            samples[i] = (float)(.86 * Math.Tanh(ring + .44 * tap) * envelope);
+        }
+        return samples;
+    }
+
     // Recreating a visual during a shot must never rewind the sweep.
     internal static int PlaybackSample(double elapsed) => (int)(Math.Max(0, elapsed) * Rate);
 

@@ -22,12 +22,17 @@ internal readonly struct KiteSight
     private readonly bool handInSight;
     internal readonly bool Witness;
 
+    internal static Camera ViewCamera()
+    {
+        var wide = Nebula.Game.NebulaGameManager.Instance?.WideCamera;
+        return wide != null && wide.IsShown ? wide.Camera : Camera.main;
+    }
+
     internal KiteSight(KiteRound round, byte viewer, Player? holder = null)
     {
         this.round = round;
         this.viewer = viewer;
-        var wide = Nebula.Game.NebulaGameManager.Instance?.WideCamera;
-        camera = wide != null && wide.IsShown ? wide.Camera : Camera.main;
+        camera = ViewCamera();
         var light = PlayerControl.LocalPlayer.lightSource;
         eye = light != null ? (Vector2)light.transform.position : Vector2.zero;
         radius = light != null ? light.ViewDistance : 0f;
@@ -121,10 +126,10 @@ internal sealed class KiteVisual : IDisposable
         resetMotion = false;
     }
 
-    internal bool Launch()
+    internal bool Launch(int localSlot, int localCount)
     {
         Restore();
-        return flight.Launch();
+        return flight.Launch(localSlot, localCount);
     }
 
     private void Restore()
@@ -160,6 +165,7 @@ internal sealed class KiteFlight : IDisposable
     private float level = KiteRound.DefaultHeight;
     private Vector3 takeoff;
     private float launched;
+    private float flightScale = 1f;
     private Vector3 takeoffScale;
 
     internal KiteFlight(Player player)
@@ -313,9 +319,27 @@ internal sealed class KiteFlight : IDisposable
         }
     }
 
-    internal bool Launch()
+    internal bool Launch(int localSlot, int localCount)
     {
-        if (sail == null || !sail.gameObject.activeSelf) return false;
+        // The passenger gets the native red kill screen, never a second world-space rider.
+        if (sail == null || passenger) return false;
+        holding = localSlot >= 0;
+        if (holding)
+        {
+            var camera = KiteSight.ViewCamera();
+            if (camera == null) return false;
+            var slot = KiteMotion.ReleaseSlot(localSlot, localCount, camera.aspect);
+            var center = camera.transform.position;
+            float half = camera.orthographicSize;
+            flightScale = half / 3f;
+            root.transform.position = new Vector3(center.x + slot.X * half, center.y + slot.Y * half, root.transform.position.z);
+            sail.localPosition = new Vector3(0, 0, -.02f);
+            sail.localScale = Vector3.one * (slot.Size * flightScale);
+            foreach (var child in sail.GetComponentsInChildren<Transform>(true))
+                child.gameObject.layer = LayerMask.NameToLayer("Objects");
+            sail.gameObject.SetActive(true);
+        }
+        else if (!sail.gameObject.activeSelf) return false;
         outline.enabled = stringLine.enabled = false;
         launched = Time.time;
         takeoff = sail.localPosition;
@@ -327,10 +351,12 @@ internal sealed class KiteFlight : IDisposable
     {
         float t = Time.time - launched;
         if (sail == null || t >= 1.4f) return false;
-        sail.localPosition = takeoff + new Vector3((takeoff.x * .36f + .32f) * t, 2.3f * t + 6 * t * t, 0);
-        if (!passenger && (!sight.Witness || !sight.Sees(sail.position))) return false;
-        sail.localScale = takeoffScale * Mathf.Exp(-1.6f * t);
-        sail.Rotate(0, 0, 55f * Time.deltaTime);
+        var (rise, scale) = KiteMotion.Departure(t);
+        float sway = .24f * Mathf.Sin(5 * t) * (playerId % 2 == 0 ? 1 : -1);
+        sail.localPosition = takeoff + new Vector3(sway * takeoffScale.x, rise * flightScale, 0);
+        if (!holding && (!sight.Witness || !sight.Sees(sail.position))) return false;
+        sail.localScale = takeoffScale * scale;
+        sail.localEulerAngles = new Vector3(0, 0, -42f * sway);
         return true;
     }
 

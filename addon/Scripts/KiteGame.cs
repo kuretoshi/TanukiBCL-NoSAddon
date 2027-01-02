@@ -23,7 +23,12 @@ public sealed class KiteGame : AbstractModule<Game>, IGameOperator
 {
     private static GameEnd victory = null!;
     private static CommunicableTextTag reason = null!, lost = null!;
+    internal static bool ConsumeCut(Player player) => player.PlayerState == lost &&
+        NebulaAPI.CurrentGame?.GetModule<KiteGame>() is { Playing: true } game &&
+        game.Round.ConsumeCut(player.PlayerId);
     private readonly Dictionary<byte, KiteVisual> attached = new();
+    private readonly Dictionary<byte, (KiteSight Sight, UnityEngine.Vector3 Anchor, int Slot)> hands = new();
+    private int handFrame = -1;
     private readonly List<KiteVisual> departing = new();
     internal readonly KiteRound Round = new();
     private bool ended;
@@ -114,24 +119,23 @@ public sealed class KiteGame : AbstractModule<Game>, IGameOperator
         Publish();
     }
 
-    private Player Carrier(Player owner)
+    private Player Carrier(Player owner, byte target)
     {
-        byte id = Round.Carrier(owner.PlayerId);
+        byte id = Round.CarrierOf(target);
         if (id == owner.PlayerId) return owner;
         if (MyContainer.GetPlayer(id) is { IsDead: false, IsDisconnected: false } player) return player;
-        Round.Recall(owner.PlayerId);
+        Round.CarrierLost(id);
         return owner;
     }
 
     internal void Follow(Player owner)
     {
-        var carrier = Carrier(owner);
         var targets = Round.Targets(owner.PlayerId);
         for (int i = targets.Count - 1; i >= 0; i--)
         {
             byte id = targets[i];
             if (MyContainer.GetPlayer(id) is not { IsDead: false, IsDisconnected: false }) { Drop(id); continue; }
-            attached[id].Follow(carrier);
+            attached[id].Follow(Carrier(owner, id));
         }
     }
 
@@ -139,12 +143,23 @@ public sealed class KiteGame : AbstractModule<Game>, IGameOperator
     // so the string stays attached even between ticks and during a direction change.
     internal void Draw(Player owner)
     {
+        // Each hand has its own fan of kites, even after a partial return.
+        if (handFrame != UnityEngine.Time.frameCount)
+        {
+            hands.Clear();
+            handFrame = UnityEngine.Time.frameCount;
+        }
         var targets = Round.Targets(owner.PlayerId);
-        var carrier = Carrier(owner);
-        var sight = new KiteSight(Round, MyContainer.LocalPlayer.PlayerId, carrier);
-        var anchor = carrier.VanillaPlayer.transform.position;
         for (int i = 0; i < targets.Count; i++)
-            attached[targets[i]].Draw(anchor, i, Round.Height(targets[i]), sight);
+        {
+            byte id = targets[i];
+            var carrier = Carrier(owner, id);
+            if (!hands.TryGetValue(carrier.PlayerId, out var hand))
+                hand = (new KiteSight(Round, MyContainer.LocalPlayer.PlayerId, carrier),
+                    carrier.VanillaPlayer.transform.position, 0);
+            attached[id].Draw(hand.Anchor, hand.Slot++, Round.Height(id), hand.Sight);
+            hands[carrier.PlayerId] = hand;
+        }
     }
 
     private void Drop(byte id)
@@ -156,16 +171,21 @@ public sealed class KiteGame : AbstractModule<Game>, IGameOperator
 
     internal void Release(Player owner, bool lethal)
     {
-        RemoveStrings(owner, Round.Detach(owner.PlayerId), lethal);
+        // Snapshot the local hand before detaching. Other hands stay subject to normal sight.
+        var local = lethal ? Round.Targets(owner.PlayerId)
+            .Where(id => Round.CarrierOf(id) == MyContainer.LocalPlayer.PlayerId).ToArray() : null;
+        var targets = lethal ? Round.Cut(owner.PlayerId) : Round.Detach(owner.PlayerId);
+        RemoveStrings(owner, targets, lethal, local);
     }
 
-    private void RemoveStrings(Player? owner, byte[] targets, bool lethal)
+    private void RemoveStrings(Player? owner, byte[] targets, bool lethal, byte[]? local = null)
     {
         if (targets.Length == 0) return;
         foreach (byte id in targets)
         {
             if (!attached.Remove(id, out var view)) continue;
-            if (lethal && !Round.InMeeting && view.Launch()) departing.Add(view);
+            if (lethal && !Round.InMeeting && local != null && view.Launch(System.Array.IndexOf(local, id), local.Length))
+                departing.Add(view);
             else view.Dispose();
         }
         Publish();

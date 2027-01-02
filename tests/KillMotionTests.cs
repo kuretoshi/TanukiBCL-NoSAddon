@@ -28,16 +28,33 @@ internal sealed class KillMotionTests : KillMotion
                 var frame = stage.At(attack, i / 120f);
                 check(frame.All(p => float.IsFinite(p.X + p.Y + p.Width + p.Height + p.Angle) &&
                     p.Width >= 0 && p.Height >= 0 && p.Alpha is >= 0 and <= 1), "valid transforms and opacity");
-                check(frame.Count(p => p.Part == Part.Killer) == (attack is Attack.NGWord or Attack.Top ? 0 : 1),
+                check(frame.Count(p => p.Part == Part.Killer) == (attack is Attack.NGWord or Attack.Top or Attack.Kite ? 0 : 1),
                     "Only the punches and laser draw a humanoid attacker");
                 check(frame.Count(p => p.Part == Part.Top) == (attack == Attack.Top ? 1 : 0),
                     "Only a spinning top kill draws the top");
+                check(frame.Count(p => p.Part == Part.Kite) == (attack == Attack.Kite && i / 120f < 1.51f ? 1 : 0),
+                    "One kite until it leaves the screen, and none in other kills");
                 if (attack == Attack.NGWord)
                     check(frame.Count(p => p.Part == Part.Victim) == 1, "the speaker stays visible");
                 check(frame.Count(p => p.Part == Part.Victim) <= 1, "no duplicate victim");
                 check(frame.Count < 50, "bounded effect count");
             }
         }
+        var tied = stage.At(Attack.Kite, KiteCut - .05f);
+        check(tied.Count(p => p.Part == Part.Cord) == 8 && !tied.Any(p => p.Part == Part.Burst), "intact tether and two bindings");
+        check(stage.At(Attack.Kite, KiteCut).Any(p => p.Part == Part.Burst), "cut flashes at the breaking point");
+        var previous = stage.At(Attack.Kite, KiteCut).Single(p => p.Part == Part.Victim);
+        for (int i = 1; i <= 100; i++)
+        {
+            var frame = stage.At(Attack.Kite, KiteCut + .01f * i);
+            var victim = frame.Single(p => p.Part == Part.Victim);
+            var kite = frame.Single(p => p.Part == Part.Kite);
+            check(victim.Y > previous.Y && victim.Width < previous.Width && victim.Angle == kite.Angle &&
+                Math.Abs(victim.X - kite.X) < .17f && Math.Abs(victim.Y - kite.Y) < .17f &&
+                frame.Count(p => p.Part == Part.Cord) >= 6, "the rider stays strapped to the rising, shrinking kite");
+            previous = victim;
+        }
+        check(previous.Y > 3.5f && stage.At(Attack.Kite, 1.6f).Count == 0, "kite and rider clear the upper edge before the wipe");
         foreach (bool fromRight in new[] { false, true })
         {
             int side = fromRight ? -1 : 1;
@@ -109,6 +126,6 @@ internal sealed class KillMotionTests : KillMotion
             check(cue[0] == 0 && cue[^1] == 0 && cue.All(s => Math.Abs(s) < .85f) && cue.Any(s => Math.Abs(s) > .20f),
                 "breath and landing have audible peaks, clean edges and headroom");
         }
-        Console.WriteLine("PASS kill overlays: five 240-frame timelines, punches, beam, stumble, mirrored top flight and synced sparks/audio");
+        Console.WriteLine("PASS kill overlays: six 240-frame timelines, punches, beam, stumble, mirrored top flight and kite release");
     }
 }

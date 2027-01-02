@@ -6,11 +6,12 @@ namespace TanukiBCL.Roles;
 // Evaluate absolute time so a slow frame cannot accumulate a physics error.
 internal abstract class KillMotion
 {
-    internal enum Attack { Super, Evil, Laser, NGWord, Top }
+    internal enum Attack { Super, Evil, Laser, NGWord, Top, Kite }
     // The first nine entries are the cells of KillEffects.png, in reading order.
-    internal enum Part { Fist, Claw, Burst, Glow, Ring, Streak, Star, Beam, Megaphone, Bubble, Glove, Sweat, Puff, Killer, Victim, Top }
+    internal enum Part { Fist, Claw, Burst, Glow, Ring, Streak, Star, Beam, Megaphone, Bubble, Glove, Sweat, Puff, Killer, Victim, Top, Kite, Cord }
     internal const float Hitch = .27f, Landing = 1.34f;
     internal const float TopContact = 11f / 24f;
+    internal const float KiteCut = .46f;
     internal const float Duration = 2f;
     internal const float Contact = 7f / 24f, Launch = 8f / 24f, Recovery = 11f / 24f, Fire = .49f;
     private const int White = 0xffffff, Cyan = 0x48faff, Blue = 0x187bff;
@@ -33,7 +34,59 @@ internal abstract class KillMotion
         if (attack == Attack.NGWord) Stumble(t);
         else if (attack == Attack.Laser) Laser(t);
         else if (attack == Attack.Top) SpinThrough(t, fromRight ? -1 : 1);
+        else if (attack == Attack.Kite) FlyKite(t);
         else Punch(t, attack == Attack.Evil);
+    }
+
+    private void FlyKite(float t)
+    {
+        const int gold = 0xffd57c;
+        float p = Ramp(t, KiteCut, 1.51f);
+        if (p >= 1) return;
+        float size = 1 - .79f * p;
+        float x = .16f * MathF.Sin(7 * (t - KiteCut)) + .28f * p;
+        float y = -.10f - .15f * Ease(Ramp(t, .20f, KiteCut)) + 1.05f * p + 3.8f * p * p;
+        float angle = 9 * MathF.Sin(8 * (t - KiteCut)) - 12 * p;
+        float c = MathF.Cos(angle * MathF.PI / 180) * size;
+        float s = MathF.Sin(angle * MathF.PI / 180) * size;
+
+        void Cord(float ax, float ay, float bx, float by, float thickness)
+        {
+            float dx = bx - ax, dy = by - ay;
+            float length = MathF.Sqrt(dx * dx + dy * dy);
+            float degrees = MathF.Atan2(dy, dx) * 180 / MathF.PI;
+            Draw(Part.Cord, (ax + bx) / 2, (ay + by) / 2, length, thickness * 1.65f, degrees, 0x30182b);
+            Draw(Part.Cord, (ax + bx) / 2, (ay + by) / 2, length, thickness, degrees, gold);
+        }
+
+        // The upper end travels with the frame. The loose lower end recoils downwards.
+        float snap = Out(Ramp(t, KiteCut, KiteCut + .25f));
+        if (t < KiteCut) Cord(x + s, y - c, 0, -2.07f, .045f);
+        else Cord(x + s, y - c, x + .23f * snap * size, y - (1.82f - .4f * snap) * size, .045f * size);
+        if (snap < 1) Cord(0, -2.07f - 1.25f * snap, -.18f, -3.5f, .045f);
+        if (t >= KiteCut && snap < 1)
+        {
+            Draw(Part.Burst, 0, -2.07f, .95f, .95f, 14, gold, 1 - snap);
+            Draw(Part.Star, 0, -2.07f, .56f, .56f, 0, White, 1 - snap);
+        }
+        for (int i = 0; i < 8; i++)
+        {
+            float wind = Ramp(p, .035f * i, .64f + .035f * i);
+            if (wind <= 0 || wind >= 1) continue;
+            float side = (i % 2 == 0 ? -1 : 1) * (1.16f + .42f * (i / 2));
+            Draw(Part.Streak, side, 3.1f - 6.2f * wind, .4f + 1.6f * wind, .052f, 90, White,
+                .8f * MathF.Sin(MathF.PI * wind));
+        }
+
+        Draw(Part.Kite, x, y, 3.45f * size, 3.45f * size, angle);
+        Draw(Part.Victim, x - .16f * s, y + .16f * c, .94f * size, .94f * size, angle);
+        // Cross both bindings below the visor using the same rotating frame as the rider.
+        for (int side = -1; side <= 1; side += 2)
+        {
+            float left = -.20f + side * .26f, right = -.20f - side * .26f;
+            Cord(x - .88f * c - left * s, y - .88f * s + left * c,
+                x + .88f * c - right * s, y + .88f * s + right * c, .066f * size);
+        }
     }
 
     private void SpinThrough(float t, float side)

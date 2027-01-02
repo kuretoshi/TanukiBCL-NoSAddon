@@ -23,6 +23,23 @@ public sealed class TopGame : AbstractModule<Game>, IGameOperator
     private static CommunicableTextTag reason = null!, flung = null!;
     internal static bool WasFlung(Player player) => player.PlayerState == flung;
 
+    // Only the top's physics authority observes contacts. Send one cue per impact,
+    // then mix it at each listener using the position at the instant of contact.
+    private static readonly RemoteProcess<(Player top, int revision, int cue, float x, float y)> Wall =
+        new("TanukiTopWallV1", (m, _) =>
+        {
+            if (!Playing || Current is not { } game || !game.Tops.TryGetValue(m.top.PlayerId, out var top) ||
+                top.Round?.HearWall(m.revision, m.cue, Now) != true || PlayerControl.LocalPlayer == null) return;
+            float distance = Vector2.Distance(PlayerControl.LocalPlayer.GetTruePosition(), new Vector2(m.x, m.y));
+            TopAudio.Wall(ref game.rings, distance);
+        });
+
+    internal static void Ring(Player top, int revision, int cue)
+    {
+        var position = top.UnityTruePosition;
+        Wall.Invoke((top, revision, cue, position.x, position.y));
+    }
+
     // NoS synchronizes the death. This message only carries the host's impact geometry.
     private static readonly RemoteProcess<(Player target, float x, float y, float dx, float dy)> Flight =
         new("TanukiTopFlightV2", (m, _) =>
@@ -40,7 +57,7 @@ public sealed class TopGame : AbstractModule<Game>, IGameOperator
     internal readonly Dictionary<byte, SpinningTop.Ability> Tops = new();
     private readonly HashSet<byte> witnessed = new();
     private readonly List<TopFlight> flights = new();
-    private AudioSource? hits;
+    private AudioSource? hits, rings;
     private uint winners;
     internal static double Now => Time.timeAsDouble;
     internal static bool Playing => AmongUsClient.Instance != null &&
@@ -95,11 +112,14 @@ public sealed class TopGame : AbstractModule<Game>, IGameOperator
         {
             if (!round.Owns(top.PlayerId) || top.IsDead || top.WillDie || round.Meeting) break;
             byte id = other.PlayerId;
-            if (id == round.Maker || round.Owns(id) || other.IsDisconnected || other.IsDead) continue;
+            if (round.Owns(id) || other.IsDisconnected || other.IsDead) continue;
             var offset = other.UnityTruePosition - origin;
-            bool close = offset.sqrMagnitude <= .72f * .72f && OnGround(other) &&
+            bool inRange = offset.sqrMagnitude <= .72f * .72f;
+            bool close = inRange && OnGround(other) &&
                 !(Tops.TryGetValue(id, out var passenger) && passenger.Locked) &&
                 !PhysicsHelpers.AnythingBetween(origin, other.UnityTruePosition, Constants.ShipAndObjectsMask, false);
+            // A blocked sight line alone is not separation from the launch point.
+            if (id == round.Maker && inRange && !close) continue;
             if (!round.Contact(id, close, Now)) continue;
             var dir = offset.sqrMagnitude > .001f ? offset.normalized :
                 (top.VanillaPlayer.cosmetics.FlipX ? Vector2.left : Vector2.right);
@@ -112,7 +132,7 @@ public sealed class TopGame : AbstractModule<Game>, IGameOperator
                 {
                     if (result != KillResult.Kill) return;
                     round.ConfirmKill(revision, id);
-                    CheckVictory(round);
+                    if (id != round.Maker && !round.ReturnAfterSpin) CheckVictory(round);
                     Flight.Invoke((other, point.x, point.y, dir.x, dir.y));
                 });
         }
@@ -141,6 +161,12 @@ public sealed class TopGame : AbstractModule<Game>, IGameOperator
 
     private void ClearFlights()
     {
+        if (rings != null)
+        {
+            rings.Stop();
+            UnityEngine.Object.Destroy(rings.gameObject);
+            rings = null;
+        }
         if (hits != null)
         {
             hits.Stop();

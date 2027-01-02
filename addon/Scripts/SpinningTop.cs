@@ -1,8 +1,10 @@
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Nebula.Utilities;
 using UnityEngine;
 using Virial;
 using Virial.Assignable;
 using Virial.Events.Game;
+using Virial.Events.Game.Meeting;
 using Virial.Events.Player;
 using Virial.Game;
 using Player = Virial.Game.Player;
@@ -26,12 +28,13 @@ public sealed class SpinningTop : DefinedSingleAbilityRoleTemplate<SpinningTop.A
         private readonly int[] original;
         private readonly TopGame game;
         private readonly TopMaker.Ability? maker;
-        private TopRound? Round => maker?.Round;
+        internal TopRound? Round => maker?.Round;
         private TopVisual? visual;
+        private Il2CppStructArray<ContactPoint2D>? wallContacts;
         private bool detached;
         private bool Linked => !detached && maker != null && maker.Round.Owns(MyPlayer.PlayerId) &&
-            !maker.MyPlayer.IsDead && !maker.MyPlayer.IsDisconnected &&
-            maker.MyPlayer.Role.GetAbility<TopMaker.Ability>() == maker;
+            (maker.Round.ReturnAfterSpin || (!maker.MyPlayer.IsDead && !maker.MyPlayer.IsDisconnected &&
+            maker.MyPlayer.Role.GetAbility<TopMaker.Ability>() == maker));
         internal bool Locked => Linked && Round!.Locked && TopGame.Playing && !MyPlayer.IsDead;
 
         int[] IPlayerAbility.AbilityArguments => original;
@@ -65,14 +68,35 @@ public sealed class SpinningTop : DefinedSingleAbilityRoleTemplate<SpinningTop.A
         internal void Steer(PlayerPhysics physics)
         {
             if (!Linked || Round!.Meeting || !TopGame.Playing || !TopGame.OnGround(MyPlayer)) return;
-            if (Round.Remaining(TopGame.Now) <= 0)
+            double now = TopGame.Now;
+            if (Round.Remaining(now) <= 0)
             {
                 physics.body.velocity = Vector2.zero;
                 return;
             }
             if (!MyPlayer.CanMove) return;
+            var collider = MyPlayer.VanillaPlayer.Collider;
+            var walls = new ContactFilter2D { useLayerMask = true, layerMask = Constants.ShipAndObjectsMask, useTriggers = false };
+            wallContacts ??= new(8);
+            int count = collider.GetContacts(walls, wallContacts);
+            bool touching = false;
+            if (count > 0)
+            {
+                Vector2 center = collider.bounds.center;
+                for (int i = 0; i < count; i++)
+                {
+                    var contact = wallContacts[i];
+                    if (!contact.enabled) continue;
+                    touching = true;
+                    var normal = contact.normal;
+                    if (Vector2.Dot(center - contact.point, normal) < 0) normal = -normal;
+                    Round.Bounce(now, normal.x, normal.y);
+                }
+            }
+            int cue = Round.WallCue(now, touching);
+            if (cue != 0) TopGame.Ring(MyPlayer, Round.Revision, cue);
             var input = AmOwner && HudManager.Instance?.joystick != null ? HudManager.Instance.joystick.DeltaL : Vector2.zero;
-            var direction = Round.Steer(TopGame.Now, input.x, input.y);
+            var direction = Round.Steer(now, input.x, input.y);
             physics.SetNormalizedVelocity(new Vector2(direction.X, direction.Y) * 1.55f);
         }
 
@@ -81,7 +105,14 @@ public sealed class SpinningTop : DefinedSingleAbilityRoleTemplate<SpinningTop.A
             if (detached) return;
             if (MyPlayer.IsDead || MyPlayer.IsDisconnected) { Detach(); return; }
             if (!Linked) { Restore(); return; }
-            if (!TopGame.Playing || Round!.Meeting || !TopGame.OnGround(MyPlayer)) return;
+            if (Round!.ReturnDue(TopGame.Now)) { Restore(); return; }
+            if (!TopGame.Playing || Round.Meeting || !TopGame.OnGround(MyPlayer)) return;
+            // The dead maker no longer drives the host's collision checks.
+            if (Round.ReturnAfterSpin)
+            {
+                if (AmongUsClient.Instance.AmHost) game.CheckContacts(MyPlayer, Round);
+                return;
+            }
             var pc = MyPlayer.VanillaPlayer;
             if (Round.State == TopState.Carried)
                 pc.transform.position = maker!.MyPlayer.VanillaPlayer.transform.position;
@@ -103,7 +134,23 @@ public sealed class SpinningTop : DefinedSingleAbilityRoleTemplate<SpinningTop.A
         private void OnDeath(PlayerDieOrDisconnectEvent ev)
         {
             if (ev.Player.PlayerId == MyPlayer.PlayerId) Detach();
-            else if (ev.Player.PlayerId == maker?.MyPlayer.PlayerId) Restore();
+            else if (ev.Player.PlayerId == maker?.MyPlayer.PlayerId)
+            {
+                if (ev is PlayerMurderedEvent hit && maker.Round.MakerKilledBy(hit.Murderer.PlayerId, TopGame.WasFlung(ev.Player)))
+                    return;
+                Restore();
+            }
+        }
+
+        private void BeforeMeeting(MeetingPreStartEvent ev)
+        {
+            if (Round?.ReturnAfterSpin == true) Restore();
+        }
+
+        private void Remaining(KillerTeamCallback ev)
+        {
+            if (Linked && Round!.ReturnAfterSpin && !MyPlayer.IsDead && ev.ExcludedTeam != TopMaker.MyTeam)
+                ev.MarkRemaining();
         }
 
         private void Restore()
@@ -133,7 +180,7 @@ public sealed class SpinningTop : DefinedSingleAbilityRoleTemplate<SpinningTop.A
             if (game.Tops.TryGetValue(MyPlayer.PlayerId, out var top) && top == this)
             {
                 game.Tops.Remove(MyPlayer.PlayerId);
-                Round?.Detach(MyPlayer.PlayerId);
+                Round?.Detach(MyPlayer.PlayerId, TopGame.Now, TopMaker.MakeCooldown);
                 if (TopGame.Controls(MyPlayer) && MyPlayer.VanillaPlayer != null)
                     MyPlayer.VanillaPlayer.MyPhysics.body.velocity = Vector2.zero;
             }

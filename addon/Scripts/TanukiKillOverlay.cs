@@ -44,6 +44,11 @@ public sealed partial class TanukiKillOverlay : AbstractModule<Game>, IGameOpera
             return;
         }
         if (ev.Murderer.PlayerId == ev.Dead.PlayerId) return;
+        if (KiteGame.ConsumeCut(ev.Dead))
+        {
+            Play(KillMotion.Attack.Kite, null, ev.Dead);
+            return;
+        }
         if (TopGame.WasFlung(ev.Dead))
         {
             Play(KillMotion.Attack.Top, ev.Murderer, ev.Dead);
@@ -126,6 +131,7 @@ internal sealed class KillStage : KillMotion
         return Cells[i]!;
     }
 
+    private static Sprite? cord;
     private static AudioClip? hitchSound, landingSound;
     private static AudioClip? silent;
     private readonly KillOverlay overlay;
@@ -164,6 +170,13 @@ internal sealed class KillStage : KillMotion
         {
             LoadSpeechEffects();
             victim = new Actor(root, dead, target, false);
+            return;
+        }
+        if (attack == Attack.Kite)
+        {
+            if (!VoiceRoleIcons.IsAlive(cord))
+                cord = Sprite.Create(Texture2D.whiteTexture, new Rect(0, 0, 1, 1), new Vector2(.5f, .5f), 1f);
+            victim = new Actor(root, dead, target, dead.VanillaPlayer.cosmetics.FlipX);
             return;
         }
         if (attack == Attack.Top)
@@ -210,7 +223,7 @@ internal sealed class KillStage : KillMotion
         // its animation event on this instance only and cue the impact below.
         if (!silent) silent = AudioClip.Create("TanukiKillSilent", 64, 1, 44100, false);
         template.Sfx = silent;
-        if (attack is not (Attack.Laser or Attack.Top) && (attack == Attack.NGWord || punch.Sfx))
+        if (attack is not (Attack.Laser or Attack.Top or Attack.Kite) && (attack == Attack.NGWord || punch.Sfx))
         {
             impact = root.gameObject.AddComponent<AudioSource>();
             impact.playOnAwake = false;
@@ -237,7 +250,7 @@ internal sealed class KillStage : KillMotion
             if (!item || item.Sfx != silent || !item.gameObject.activeInHierarchy) continue;
             current = item;
             Object.Destroy(templateParent);
-            if (attack is Attack.Laser or Attack.NGWord or Attack.Top) Hide(item.transform);
+            if (attack is Attack.Laser or Attack.NGWord or Attack.Top or Attack.Kite) Hide(item.transform);
             else
             {
                 if (!useNativePunch) Hide(item.killerParts.transform);
@@ -290,7 +303,7 @@ internal sealed class KillStage : KillMotion
                 }
             }
             else if (top != null) top.Animate(t);
-            else if (attack != Attack.Laser) UpdatePunch(t);
+            else if (attack is Attack.Super or Attack.Evil) UpdatePunch(t);
             order = used = 0;
             if (killer != null) killer.Visible = false;
             if (victim != null) victim.Visible = false;
@@ -357,7 +370,14 @@ internal sealed class KillStage : KillMotion
             var sprite = effects[used++];
             sprite.enabled = true;
             sprite.sortingOrder = order;
-            sprite.sprite = Cells[(int)part];
+            if (part == Part.Kite)
+            {
+                var cloth = KiteFlyer.Kite.GetSprite();
+                sprite.sprite = cloth;
+                width /= cloth.bounds.size.x;
+                height /= cloth.bounds.size.y;
+            }
+            else sprite.sprite = part == Part.Cord ? cord : Cells[(int)part];
             sprite.color = new Color((rgb >> 16) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, alpha);
             transform = sprite.transform;
         }

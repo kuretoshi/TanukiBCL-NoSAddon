@@ -27,6 +27,7 @@ public sealed class KiteFlyer : DefinedSingleAbilityRoleTemplate<KiteFlyer.Abili
     internal static readonly Nebula.Utilities.WrapSpriteLoader Kite = VoiceRoleIcons.Cached("RoleIcons/Kite.png", 1.46f);
     private static readonly Nebula.Utilities.WrapSpriteLoader Cut = VoiceRoleIcons.Cached("RoleIcons/KiteCut.png", 1.46f);
     private static readonly Nebula.Utilities.WrapSpriteLoader Pass = VoiceRoleIcons.Cached("RoleIcons/KitePass.png", 1.46f);
+    private static readonly Nebula.Utilities.WrapSpriteLoader Recall = VoiceRoleIcons.Cached("RoleIcons/KiteRecall.png", 1.46f);
     private static readonly Nebula.Utilities.WrapSpriteLoader Up = VoiceRoleIcons.Cached("RoleIcons/KiteUp.png", 1.46f);
     private static readonly Nebula.Utilities.WrapSpriteLoader Down = VoiceRoleIcons.Cached("RoleIcons/KiteDown.png", 1.46f);
     public static readonly KiteFlyer MyRole = new();
@@ -41,8 +42,8 @@ public sealed class KiteFlyer : DefinedSingleAbilityRoleTemplate<KiteFlyer.Abili
 
     bool DefinedRole.IsKiller => true;
     Virial.Media.Image? DefinedAssignable.IconImage => Kite;
-    bool IAssignableDocument.HasWinCondition => true;
     void IAnimatedRoleDocument.DrawGuide(RoleGuide guide) => guide.FlyKites();
+    bool IAssignableDocument.HasWinCondition => true;
     public override Ability CreateAbility(Player player, int[] arguments) => new(player);
     internal static void Start(KiteRound round, int players) => round.Start(players, Automatic, FixedCount);
 
@@ -60,12 +61,10 @@ public sealed class KiteFlyer : DefinedSingleAbilityRoleTemplate<KiteFlyer.Abili
     {
         private static int serial;
         private readonly KiteGame game;
-        private readonly ModAbilityButton? tie, cut, pass, select;
+        private readonly ModAbilityButton? tie, cut, select;
         private readonly TMPro.TMP_Text? riderName;
         private byte selected = byte.MaxValue;
         private int lastHeight = -1;
-        private bool wasPassed;
-        private bool Passed => Round.Carrier(Id) != Id;
         private int applied, lastCount = -1, lastSeconds = -1;
         private double ready;
         private byte Id => MyPlayer.PlayerId;
@@ -94,13 +93,21 @@ public sealed class KiteFlyer : DefinedSingleAbilityRoleTemplate<KiteFlyer.Abili
                 _ => Living && Round.Count(Id) > 0);
             cut.ShowUsesIcon(0, "–");
             cut.OnClick = _ => Send(Action.Cut);
-            pass = NebulaAPI.Modules.AbilityButton(this, player, VirtualKeyInput.Kill, 0f,
-                "tanukiKite.pass", Pass, _ => Available && player.CanMove && (Passed || tracker.CurrentTarget != null),
-                _ => Living && Round.Count(Id) > 0);
+            var pass = NebulaAPI.Modules.AbilityButton(this, player, VirtualKeyInput.Kill, 0f,
+                "tanukiKite.pass", Pass, _ => Available && player.CanMove && tracker.CurrentTarget != null,
+                _ => Living && Round.InHand(Id) > 0);
             pass.OnClick = _ =>
             {
-                if (Passed) Send(Action.Recall);
-                else if (tracker.CurrentTarget is { } target) Send(Action.Pass, target.PlayerId);
+                if (tracker.CurrentTarget is { } target) Send(Action.Pass, target.PlayerId);
+            };
+            var carrier = ObjectTrackers.ForPlayer(this, Reach, player,
+                p => ObjectTrackers.StandardPredicate(p) && CanRecallFrom(p), new UnityEngine.Color(.23f, .95f, .85f));
+            var recall = NebulaAPI.Modules.AbilityButton(this, player, false, true, VirtualKeyInput.None, null, 0f,
+                "tanukiKite.recall", Recall, _ => Available && player.CanMove && carrier.CurrentTarget != null,
+                _ => Living && Round.CanRecall(Id));
+            recall.OnClick = _ =>
+            {
+                if (carrier.CurrentTarget is { } target && CanRecallFrom(target)) Send(Action.Recall, target.PlayerId);
             };
 
             ModAbilityButton Control(string label, Virial.Media.Image icon, int step) =>
@@ -134,11 +141,6 @@ public sealed class KiteFlyer : DefinedSingleAbilityRoleTemplate<KiteFlyer.Abili
 
         private void UpdateControls(int count)
         {
-            if (wasPassed != Passed)
-            {
-                wasPassed = Passed;
-                pass!.SetLabel(Passed ? "tanukiKite.recall" : "tanukiKite.pass");
-            }
             if (count == 0) { selected = byte.MaxValue; return; }
             if (!Round.Owns(Id, selected)) SelectNext();
             int level = Round.Height(selected);
@@ -150,8 +152,10 @@ public sealed class KiteFlyer : DefinedSingleAbilityRoleTemplate<KiteFlyer.Abili
 
         private static bool OnGround(Player p) => !p.IsDived && !p.IsBlown && !p.IsTeleporting &&
             !p.VanillaPlayer.inVent && !p.VanillaPlayer.onLadder && !p.VanillaPlayer.inMovingPlat;
-        private bool CanTie(Player p) => Round.CanTie(Id, p.PlayerId) && !p.IsDisconnected &&
+        private static bool CanInteract(Player p) => !p.IsDisconnected &&
             !p.IsDead && !p.WillDie && !p.IsInvisible && OnGround(p);
+        private bool CanTie(Player p) => Round.CanTie(Id, p.PlayerId) && CanInteract(p);
+        private bool CanRecallFrom(Player p) => Round.CanRecallFrom(Id, p.PlayerId) && CanInteract(p);
         private void ResetCooldown() => ready = Now + (float)Cooldown;
         private void TaskStart(TaskPhaseStartEvent ev) => ResetCooldown();
 
@@ -163,16 +167,17 @@ public sealed class KiteFlyer : DefinedSingleAbilityRoleTemplate<KiteFlyer.Abili
             {
                 case Action.Tie:
                 case Action.Pass:
-                    if (action == Action.Tie ? Now < ready : Passed) return;
+                case Action.Recall:
+                    if (action == Action.Tie && Now < ready || action == Action.Pass && Round.InHand(Id) == 0) return;
                     var p = NebulaAPI.CurrentGame!.GetPlayer(target);
-                    if (p == null || !CanTie(p) || MyPlayer.TruePosition.Distance(p.TruePosition) > Reach + .35f ||
+                    if (p == null || !(action == Action.Recall ? CanRecallFrom(p) : CanTie(p)) ||
+                        MyPlayer.TruePosition.Distance(p.TruePosition) > Reach + .35f ||
                         PhysicsHelpers.AnythingBetween(MyPlayer.UnityTruePosition, p.UnityTruePosition, Constants.ShipAndObjectsMask, false)) return;
                     break;
                 case Action.Raise:
                 case Action.Lower:
                     if (!Round.CanAdjust(Id, target, action == Action.Raise ? 1 : -1)) return;
                     break;
-                case Action.Recall when Passed:
                 case Action.Cut:
                     break;
                 default: return;
@@ -187,7 +192,9 @@ public sealed class KiteFlyer : DefinedSingleAbilityRoleTemplate<KiteFlyer.Abili
             switch (action)
             {
                 case Action.Cut: game.Release(MyPlayer, true); return;
-                case Action.Recall: Round.Recall(Id); break;
+                case Action.Recall:
+                    if (!Round.Recall(Id, target)) return;
+                    break;
                 case Action.Raise: Round.Adjust(Id, target, 1); return;
                 case Action.Lower: Round.Adjust(Id, target, -1); return;
                 case Action.Pass:

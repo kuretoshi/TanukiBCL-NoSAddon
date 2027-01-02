@@ -6,6 +6,7 @@ internal static class KiteTests
     {
         CheckMotion(check);
         CheckView(check);
+        CheckRelease(check);
         CheckControls(check);
         for (int players = 2; players <= 24; ++players)
         {
@@ -81,33 +82,93 @@ internal static class KiteTests
         check(game.Tie(0, 1, 1) && game.Tie(0, 2, 2) && game.Tie(3, 4, 3), "independent groups");
         check(!game.Pass(0, 0) && !game.Pass(0, 2) && !game.Pass(0, 3) && !game.Pass(0, 4),
             "cannot pass to self, a rider or an active flyer");
-        check(game.Adjust(0, 1, -1) && game.Adjust(0, 2, 1) && game.Pass(0, 5) && game.Carrier(0) == 5 &&
-            game.Count(5) == 0 && game.Count(0) == 2 && game.Height(1) == 3 && game.Height(2) == 5, "height follows the rider");
+        check(game.Adjust(0, 1, -1) && game.Adjust(0, 2, 1) && game.Pass(0, 5) && game.CarrierOf(1) == 5 &&
+            game.CarrierOf(2) == 5 && game.InHand(0) == 0 && game.CanRecall(0) &&
+            game.Count(5) == 0 && game.Count(0) == 2 && game.Height(1) == 2 && game.Height(2) == 4, "height follows the rider");
         check(!game.Tie(0, 5, 4) && !game.Tie(3, 5, 4) && !game.Pass(3, 5) && !game.Pass(0, 6) &&
             !game.Adjust(5, 1, 1) && !game.Adjust(0, 4, 1) && !game.Adjust(0, 2, 2), "no double handoff or borrowed controls");
         check(game.VisibleParts(5, 1, true, true) == (true, false) && game.VisibleParts(0, 1, false, false) == (false, false) &&
             game.VisibleParts(0, 1, true, true) == (true, true) && game.VisibleParts(2, 1, true, true) == (false, false),
             "only the current carrier sees strings regardless of range");
-        check(game.Tie(0, 6, 5) && game.Carrier(0) == 5 && game.VisibleParts(5, 6, false, false) == (true, false),
-            "more captures join the passed strings");
-        for (int i = 0; i < 2; i++) check(game.Adjust(0, 1, -1) && game.Adjust(0, 2, 1), "adjust while passed");
-        check(!game.Adjust(0, 1, -1) && !game.Adjust(0, 2, 1) && game.Height(1) == 1 &&
-            game.Height(2) == 7 && game.Height(6) == 4, "independent upper and lower stops");
-        game.Recall(0);
-        check(game.Carrier(0) == 0 && game.Height(1) == 1 && game.Pass(0, 5) && game.Pass(3, 7), "recall and pass again");
+        check(game.Tie(0, 6, 5) && game.CarrierOf(6) == 0 && game.InHand(0) == 1 && game.CanRecall(0) &&
+            game.VisibleParts(5, 6, false, false) == (false, false) && game.VisibleParts(0, 6, false, false) == (true, false),
+            "the next capture stays with the flyer while both pass and recall are available");
+        check(game.Pass(0, 7) && game.CarrierOf(1) == 5 && game.CarrierOf(2) == 5 && game.CarrierOf(6) == 7 &&
+            !game.Pass(0, 8) && !game.CanTie(3, 7) && game.VisibleParts(7, 6, false, false) == (true, false) &&
+            game.VisibleParts(7, 1, false, false) == (false, false) && game.VisibleParts(6, 1, true, true) == (false, false),
+            "only the hand being passed changes; every carrier and passenger sees the correct strings");
         game.CarrierLost(5);
-        check(game.Carrier(0) == 0 && game.Carrier(3) == 7 && game.Remaining(0, 14, 15) == 3 &&
+        check(game.InHand(0) == 2 && game.CarrierOf(1) == 0 && game.CarrierOf(2) == 0 && game.CarrierOf(6) == 7 &&
+            game.CanTie(3, 5) && game.Pass(0, 8) && game.CarrierOf(6) == 7, "only the lost carrier's strings return and can be passed again");
+        check(game.Adjust(0, 1, -1), "lower while passed");
+        for (int i = 0; i < 3; i++) check(game.Adjust(0, 2, 1), "raise while passed");
+        check(!game.Adjust(0, 1, -1) && !game.Adjust(0, 2, 1) && game.Height(1) == 1 &&
+            game.Height(2) == 7 && game.Height(6) == 3, "independent upper and lower stops");
+        check(!game.Recall(0, 0) && !game.Recall(3, 8) && !game.Recall(0, 5) && !game.Recall(0, byte.MaxValue),
+            "reject self, someone else's carrier, a former carrier and an untargeted request");
+        check(game.CanRecallFrom(0, 8) && game.Recall(0, 8) && !game.Recall(0, 8) &&
+            game.InHand(0) == 2 && game.CarrierOf(1) == 0 && game.CarrierOf(2) == 0 && game.CarrierOf(6) == 7 &&
+            game.CanRecallFrom(0, 7) && game.Height(2) == 7 && game.Remaining(0, 10, 15) == 7,
+            "only the selected carrier's full hand returns, preserving height, timer and other carriers");
+        check(game.Recall(0, 7), "recall the second carrier separately");
+        check(game.InHand(0) == 3 && !game.CanRecall(0) && game.Height(1) == 1 &&
+            game.Pass(0, 5) && game.Pass(3, 7), "pass again after collecting each hand");
+        game.CarrierLost(5);
+        check(game.InHand(0) == 3 && game.CarrierOf(4) == 7 && game.Remaining(0, 14, 15) == 3 &&
             game.Pass(0, 8) && !game.TryWin(8, 17, 15) && game.TryWin(0, 17, 15), "only original flyer wins on time");
-        check(game.Detach(0).SequenceEqual(new byte[] { 1, 2, 6 }) && game.Carrier(0) == 0 &&
+        check(game.Detach(0).SequenceEqual(new byte[] { 1, 2, 6 }) && !game.CanRecall(0) && !game.ConsumeCut(1) &&
             !game.Held(1) && !game.Held(2) && !game.Held(6) && game.Held(4), "flyer death releases only its own group");
 
         game = new KiteRound();
         game.Start(8, false, 1);
         check(game.Tie(2, 1, 0) && game.Adjust(2, 1, 1) && game.Pass(2, 4) && game.Remove(1) &&
-            game.Carrier(2) == 2 && game.Tie(2, 1, 1) && game.Height(1) == 4, "last removal clears handoff and height");
-        check(game.Pass(2, 4) && game.BeginMeeting().Single() == 2 && !game.Adjust(2, 1, 1) &&
-            game.Detach(2).Single() == 1 && !game.Held(1) && game.Carrier(2) == 2, "meeting resolves the flyer during handoff");
+            !game.CanRecall(2) && game.Tie(2, 1, 1) && game.Height(1) == 3 && game.CarrierOf(1) == 2,
+            "last removal clears handoff and height");
+        check(game.Pass(2, 4) && game.BeginMeeting().Single() == 2 && !game.Adjust(2, 1, 1) && !game.Recall(2, 4) &&
+            game.Detach(2).Single() == 1 && !game.Held(1) && !game.CanRecall(2), "meeting resolves the flyer during handoff");
+        foreach (bool meeting in new[] { false, true })
+        {
+            game = new KiteRound();
+            game.Start(12, false, 3);
+            check(game.Tie(0, 1, 1) && game.Pass(0, 4) && game.Tie(0, 2, 2) && game.Pass(0, 5) && game.Tie(0, 3, 3),
+                "two carriers and one fresh kite");
+            check(game.CanRecall(0) && game.InHand(0) == 1 && game.Count(0) == 3 && game.Remaining(0, 8, 15) == 10,
+                "combined ownership keeps the clock running");
+            check(game.Recall(0, 4) && game.InHand(0) == 2 && game.CarrierOf(3) == 0 && game.CarrierOf(2) == 5 &&
+                game.Recall(0, 5), "new strings stay in hand during separate recalls");
+            check(game.InHand(0) == 3 && !game.CanRecall(0) && game.Pass(0, 4) && game.Tie(0, 6, 4) && game.Pass(0, 5),
+                "recall works with new strings still in hand");
+            if (meeting) check(game.BeginMeeting().Single() == 0, "only the owner resolves all the strings in a meeting");
+            byte[] released = meeting ? game.Detach(0) : game.Cut(0);
+            check(released.SequenceEqual(new byte[] { 1, 2, 3, 6 }) && !game.Airborne.Any() && !game.CanRecall(0),
+                "release all assigned groups exactly once");
+            foreach (byte id in released)
+                check(game.ConsumeCut(id) == !meeting && !game.ConsumeCut(id), "one overlay per cut victim, none for a meeting");
+            check(!game.ConsumeCut(0) && !game.ConsumeCut(4) && !game.ConsumeCut(5), "no victim overlay for the flyer or carriers");
+        }
         Console.WriteLine("PASS Kite controls: individual heights, handoff, recall, lost carrier, owner release, meeting and continuous win");
+    }
+
+    private static void CheckRelease(Action<bool, string> check)
+    {
+        foreach (float aspect in new[] { 9f / 16, 4f / 3, 16f / 9, 21f / 9 })
+        for (int count = 1; count <= 23; count++)
+        {
+            var positions = new HashSet<(float, float)>();
+            for (int i = 0; i < count; i++)
+            {
+                var slot = KiteMotion.ReleaseSlot(i, count, aspect);
+                check(slot.Size > 0 && Math.Abs(slot.X) + .18f * slot.Size < aspect &&
+                    slot.Y + .18f * slot.Size < 1 && slot.Y - .18f * slot.Size > 0 && positions.Add((slot.X, slot.Y)),
+                    "each released kite starts in its own visible slot at the top of the holder's screen");
+            }
+        }
+        var start = KiteMotion.Departure(.1f);
+        var mid = KiteMotion.Departure(.5f);
+        var end = KiteMotion.Departure(1.2f);
+        check(start == (0f, 1f) && mid.Rise > 0 && mid.Scale < 1 && end.Rise > 6 && end.Scale < mid.Scale,
+            "a visible beat, then upward flight and shrinkage beyond the visible map");
+        Console.WriteLine("PASS Kite release: 1-23 distinct holder slots at four aspect ratios, accelerating ascent");
     }
 
     private static void CheckView(Action<bool, string> check)
@@ -115,15 +176,27 @@ internal static class KiteTests
         var motion = new KiteMotion();
         var first = motion.Position(0, 0);
         var third = motion.Position(2, 0);
-        check(Math.Abs(first.Y - 4.145f) < .001f && first.X == 0, "kite is above the ground viewport");
-        check(Math.Abs(third.X - 2.16f) < .001f && Math.Abs(third.Y - 4.095f) < .001f,
+        check(Math.Abs(first.Y - 3.495f) < .001f && first.X == 0, "kite starts at level three");
+        check(Math.Abs(third.X - 2.16f) < .001f && Math.Abs(third.Y - 3.445f) < .001f,
             "third captive keeps the actual third slot");
+        // Normal NoS camera half-height is 3. Include the hand offset and all sway extremes.
+        for (int i = 0; i < 5; i++)
+        foreach (float phase in new[] { 0f, MathF.PI / 2, MathF.PI, 3 * MathF.PI / 2 })
+        {
+            var slot = motion.Position(i, phase);
+            float x = .21f + slot.X, y = .02f + slot.Y;
+            check(y > 3f && y - .6f < 3f, "follow the string one crew width to see the kite");
+            check(x * x + (y - .6f) * (y - .6f) < 3.75f * 3.75f, "first row within normal unobstructed light");
+        }
+        check(Math.Abs(motion.Position(0, 0, 1).Y - 2.195f) < .001f &&
+            Math.Abs(motion.Position(0, 0, 4).Y - 4.145f) < .001f &&
+            Math.Abs(motion.Position(0, 0, 7).Y - 6.095f) < .001f, "manual altitudes unchanged");
         for (int count = 1; count <= 23; count++)
         {
             for (int i = 0; i < count; i++)
             {
                 var slot = motion.Position(i, 0);
-                check(slot.Y > 4 && motion.Position(i, 0, 1).Y > 2 && motion.Position(i, 0, 7).Y > slot.Y + 1.9f,
+                check(slot.Y > 3 && motion.Position(i, 0, 1).Y > 2 && motion.Position(i, 0, 7).Y > slot.Y + 2.5f,
                     "every passenger has an elevated slot and full height range");
                 if (i >= 5) check(slot.Y > motion.Position(i - 5, 0).Y + 1.4f, "rows fit full-size riders");
                 for (int j = i / 5 * 5; j < i; ++j)
